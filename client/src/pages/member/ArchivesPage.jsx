@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
-import { Search, Folder, FileText, AlertTriangle, Archive, Eye, Lock, Plus, Check, ShoppingBasket } from "lucide-react";
+import { Link } from "react-router-dom";
+import {
+  Folder, FileText, AlertTriangle, Archive, Eye, Lock, LockOpen, Plus, Check, ShoppingBasket, Clock,
+} from "lucide-react";
 import api from "../../api/axios";
 import { useAuth } from "../../contexts/AuthContext";
-import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Modal from "../../components/ui/Modal";
-import { Textarea } from "../../components/ui/Input";
 import DriveFolderBrowser from "../../components/ui/DriveFolderBrowser";
 import FilterChips from "../../components/ui/FilterChips";
+import FilterBar from "../../components/ui/FilterBar";
+import PageHeader from "../../components/ui/PageHeader";
+import CatalogCode from "../../components/ui/CatalogCode";
 import { SkeletonTable } from "../../components/ui/Skeleton";
 import EmptyState from "../../components/ui/EmptyState";
 import { useToast } from "../../contexts/ToastContext";
@@ -15,36 +19,35 @@ import { useBorrowCart, MAX_CART_ITEMS } from "../../contexts/BorrowCartContext"
 import BorrowCheckoutModal from "../../components/ui/BorrowCheckoutModal";
 
 const CATEGORIES = [
-  "arsip_divisi",
-  "arsip_karya",
-  "arsip_inovasi",
-  "lpj",
-  "arsip_kegiatan",
-  "proposal",
-  "surat_masuk",
-  "surat_keluar",
-  "notulen",
-  "sk",
-  "keuangan",
-  "sertifikat",
+  "arsip_divisi", "arsip_karya", "arsip_inovasi", "lpj", "arsip_kegiatan", "proposal",
+  "surat_masuk", "surat_keluar", "notulen", "sk", "keuangan", "sertifikat",
 ];
+
+const categoryLabel = (c) => (c || "").split(",").map((x) => x.replace(/_/g, " ")).join(", ");
+
+// What the member can do with an archive right now. Drives the status text
+// and the single action button, so a row never offers two paths to one goal.
+const STATE_META = {
+  open:     { icon: LockOpen,      text: "Bisa dibuka",          cls: "text-emerald-700 dark:text-emerald-400" },
+  locked:   { icon: Lock,          text: "Perlu dipinjam",       cls: "text-slate-600 dark:text-slate-400" },
+  in_cart:  { icon: ShoppingBasket, text: "Di daftar pinjam",    cls: "text-[#0369a1] dark:text-sky-300" },
+  pending:  { icon: Clock,         text: "Menunggu persetujuan", cls: "text-amber-700 dark:text-amber-400" },
+};
 
 export default function ArchivesPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const cart = useBorrowCart();
   const [archives, setArchives] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
   const [filterCat, setFilterCat] = useState("");
   const [filterYear, setFilterYear] = useState("");
   const [filterType, setFilterType] = useState("");
   const [availableYears, setAvailableYears] = useState([]);
   const [previewModal, setPreviewModal] = useState({ open: false, archive: null, previewUrl: null });
-  const [requestModal, setRequestModal] = useState({ open: false, archive: null });
-  const [reason, setReason] = useState("");
-  const [requesting, setRequesting] = useState(false);
-  const [reqError, setReqError] = useState("");
-  const cart = useBorrowCart();
+  const [openingId, setOpeningId] = useState(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   // archive_id -> "approved" | "pending" for this member's live requests
   const [requestStatus, setRequestStatus] = useState({});
@@ -55,8 +58,7 @@ export default function ArchivesPage() {
         const map = {};
         const now = new Date();
         (r.data.requests || []).forEach((q) => {
-          const live = !q.expired_at || new Date(q.expired_at) > now;
-          if (!live) return;
+          if (q.expired_at && new Date(q.expired_at) <= now) return;
           if (q.status === "approved") map[q.archive_id] = "approved";
           else if (q.status === "pending" && map[q.archive_id] !== "approved") map[q.archive_id] = "pending";
         });
@@ -65,17 +67,40 @@ export default function ArchivesPage() {
       .catch(() => setRequestStatus({}));
   };
 
+  const fetchArchives = () => {
+    setLoading(true);
+    setLoadError("");
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (filterCat) params.set("category", filterCat);
+    if (filterYear) params.set("year", filterYear);
+    if (filterType) params.set("drive_type", filterType);
+    api.get(`/archives?${params}`)
+      .then((r) => setArchives(r.data.archives || []))
+      .catch((err) => {
+        setArchives([]);
+        setLoadError(err.response?.data?.message || "Daftar arsip gagal dimuat.");
+      })
+      .finally(() => setLoading(false));
+  };
+
   useEffect(() => {
-    fetchAvailableYears();
+    api.get("/archives/years")
+      .then((res) => setAvailableYears(res.data.years || []))
+      .catch(() => setAvailableYears([]));
     fetchMyRequests();
   }, []);
 
+  useEffect(() => {
+    const t = setTimeout(fetchArchives, search ? 300 : 0);
+    return () => clearTimeout(t);
+  }, [search, filterCat, filterYear, filterType]);
+
   const hasRoleAccess = (a) => user?.role === "admin" || (a.access_level || "").split(",").includes(user?.role);
-  // Only archives the member cannot open yet and has not already requested can be borrowed.
-  const borrowState = (a) => {
+  const stateOf = (a) => {
     if (hasRoleAccess(a) || requestStatus[a.id] === "approved") return "open";
     if (requestStatus[a.id] === "pending") return "pending";
-    return cart.has(a.id) ? "in_cart" : "available";
+    return cart.has(a.id) ? "in_cart" : "locked";
   };
 
   const toggleCart = (a) => {
@@ -86,423 +111,236 @@ export default function ArchivesPage() {
     if (!cart.add(a)) showToast(`Daftar pinjam maksimal ${MAX_CART_ITEMS} arsip. Ajukan dulu yang sudah ada.`, "error");
   };
 
-  useEffect(() => {
-    fetchArchives();
-  }, [search, filterCat, filterYear, filterType]);
-
-  const fetchArchives = () => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (search) params.set("search", search);
-    if (filterCat) params.set("category", filterCat);
-    if (filterYear) params.set("year", filterYear);
-    if (filterType) params.set("drive_type", filterType);
-    api.get(`/archives?${params}`)
-      .then((r) => setArchives(r.data.archives || []))
-      .catch(() => setArchives([]))
-      .finally(() => setLoading(false));
-  };
-
-  const fetchAvailableYears = async () => {
-    try {
-      const res = await api.get("/archives/years");
-      setAvailableYears(res.data.years || []);
-    } catch (err) {
-      console.error("Failed to fetch years:", err);
-      setAvailableYears(Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - i));
-    }
-  };
-
   const handleOpenDoc = async (archive) => {
+    setOpeningId(archive.id);
     try {
-      const accessRes = await api.get(`/archives/${archive.id}/access-check`);
-      if (accessRes.data.hasAccess) {
-        try {
-          const previewRes = await api.get(`/archives/${archive.id}/preview`);
-          setPreviewModal({ open: true, archive, previewUrl: previewRes.data.previewUrl });
-        } catch (err) {
-          const msg = err.response?.data?.message || "Gagal memuat preview dokumen.";
-          showToast(msg, "error");
-        }
-      } else {
-        setReason("");
-        setReqError("");
-        setRequestModal({ open: true, archive });
-      }
+      const previewRes = await api.get(`/archives/${archive.id}/preview`);
+      setPreviewModal({ open: true, archive, previewUrl: previewRes.data.previewUrl });
     } catch (err) {
-      const msg = err.response?.data?.message || "Gagal memeriksa izin akses arsip.";
-      showToast(msg, "error");
+      showToast(err.response?.data?.message || "Dokumen gagal dibuka.", "error");
+      fetchMyRequests();
+    } finally {
+      setOpeningId(null);
     }
   };
 
-  const handleRequestAccess = async (e) => {
-    e.preventDefault();
-    if (!reason.trim()) {
-      setReqError("Alasan wajib diisi.");
-      return;
-    }
-    setRequesting(true);
-    setReqError("");
-    try {
-      await api.post("/access-requests", { archive_id: requestModal.archive.id, reason });
-      cart.remove(requestModal.archive.id);
-      fetchMyRequests();
-      setRequestModal({ open: false, archive: null });
-      showToast("Permintaan akses berhasil dikirim! Tunggu persetujuan admin.", "success");
-    } catch (err) {
-      const msg = err.response?.data?.message || "Gagal mengirim permintaan akses.";
-      setReqError(msg);
-      showToast(msg, "error");
-    } finally {
-      setRequesting(false);
-    }
+  const isFiltered = Boolean(search || filterType || filterCat || filterYear);
+  const resetFilters = () => {
+    setSearch(""); setFilterType(""); setFilterCat(""); setFilterYear("");
   };
+
+  const ActionButton = ({ a, state, full }) => {
+    const width = full ? "w-full sm:w-auto" : "";
+    if (state === "open") {
+      return (
+        <Button size="sm" onClick={() => handleOpenDoc(a)} disabled={openingId === a.id} className={`min-h-[44px] sm:min-h-[36px] ${width}`}>
+          <Eye className="w-4 h-4" aria-hidden="true" /> {openingId === a.id ? "Membuka..." : "Buka"}
+        </Button>
+      );
+    }
+    if (state === "pending") {
+      return (
+        <Link
+          to="/access-requests/my"
+          className={`inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[36px] px-3 text-xs rounded-lg font-medium border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7] ${width}`}
+        >
+          Lihat status
+        </Link>
+      );
+    }
+    const inCart = state === "in_cart";
+    return (
+      <Button
+        size="sm"
+        variant={inCart ? "secondary" : "primary"}
+        onClick={() => toggleCart(a)}
+        aria-pressed={inCart}
+        aria-label={inCart ? `Keluarkan ${a.title} dari daftar pinjam` : `Pinjam ${a.title}`}
+        className={`min-h-[44px] sm:min-h-[36px] ${width} ${inCart ? "!border-[#0284c7] !text-[#075985] dark:!text-sky-300 dark:!border-sky-500" : ""}`}
+      >
+        {inCart ? <Check className="w-4 h-4" aria-hidden="true" /> : <Plus className="w-4 h-4" aria-hidden="true" />}
+        {inCart ? "Di daftar" : "Pinjam"}
+      </Button>
+    );
+  };
+
+  const StateLabel = ({ state }) => {
+    const m = STATE_META[state];
+    const Icon = m.icon;
+    return (
+      <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${m.cls}`}>
+        <Icon className="w-3.5 h-3.5" aria-hidden="true" /> {m.text}
+      </span>
+    );
+  };
+
+  const TypeIcon = ({ a }) =>
+    a.drive_type === "folder"
+      ? <Folder className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" aria-label="Folder" />
+      : <FileText className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0" aria-label="File" />;
 
   return (
-    <div className={`space-y-6 ${cart.items.length > 0 ? "pb-24" : ""}`}>
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Arsip Dokumen</h1>
-        <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">
-          Cari dan akses dokumen arsip UKM secara terpusat
-        </p>
-      </div>
+    <div className={`space-y-5 ${cart.items.length > 0 ? "pb-24" : ""}`}>
+      <PageHeader
+        title="Arsip"
+        description="Arsip bertanda gembok perlu dipinjam dulu. Tekan Pinjam pada beberapa arsip sekaligus, lalu ajukan semuanya dalam satu pengajuan."
+      />
 
-      {/* Filters */}
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          <div className="relative w-full sm:w-auto sm:flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari judul arsip, nomor dokumen, divisi, atau kata kunci..."
-              className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0284c7] placeholder-slate-400 shadow-xs"
-            />
-          </div>
-
-          <select
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
-            className="cursor-pointer bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0284c7] shadow-xs w-full sm:w-auto"
-          >
-            <option value="">Semua Format</option>
-            <option value="file">📄 File Dokumen</option>
-            <option value="folder">📁 Folder Berkas</option>
-          </select>
-
-          <select
-            value={filterYear}
-            onChange={(e) => setFilterYear(e.target.value)}
-            className="cursor-pointer bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0284c7] shadow-xs w-full sm:w-auto"
-          >
-            <option value="">Semua Periode</option>
-            {availableYears.map((y) => (
-              <option key={y} value={y}>
-                Periode {y}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <FilterChips
-          categories={CATEGORIES}
-          selected={filterCat}
-          onSelect={setFilterCat}
-          multiple={true}
-          allLabel="Semua Kategori"
+        <FilterBar
+          search={search}
+          onSearch={setSearch}
+          searchPlaceholder="Cari judul, nomor arsip, atau divisi"
+          onReset={resetFilters}
+          filters={[
+            { id: "type", label: "Format", value: filterType, onChange: setFilterType,
+              options: [{ value: "", label: "Semua format" }, { value: "file", label: "File" }, { value: "folder", label: "Folder" }] },
+            { id: "year", label: "Periode", value: filterYear, onChange: setFilterYear,
+              options: [{ value: "", label: "Semua periode" }, ...availableYears.map((y) => ({ value: String(y), label: `Periode ${y}` }))] },
+          ]}
         />
+        <FilterChips categories={CATEGORIES} selected={filterCat} onSelect={setFilterCat} multiple allLabel="Semua kategori" />
       </div>
 
-      {/* Table Content */}
       {loading ? (
-        <SkeletonTable rows={6} cols={7} />
+        <SkeletonTable rows={6} cols={5} />
+      ) : loadError ? (
+        <div role="alert" className="p-4 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-sm text-red-700 dark:text-red-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <span>{loadError}</span>
+          <Button size="sm" variant="secondary" onClick={fetchArchives}>Coba lagi</Button>
+        </div>
       ) : archives.length === 0 ? (
         <EmptyState
           icon={Archive}
-          title="Dokumen Tidak Ditemukan"
-          description={
-            search || filterType || filterCat || filterYear
-              ? "Tidak ada arsip dokumen yang cocok dengan filter atau kata kunci yang dipilih."
-              : "Belum ada dokumen arsip yang diunggah ke dalam sistem."
-          }
-          actionLabel={search || filterType || filterCat || filterYear ? "Reset Filter" : undefined}
-          onAction={
-            search || filterType || filterCat || filterYear
-              ? () => {
-                  setSearch("");
-                  setFilterType("");
-                  setFilterCat("");
-                  setFilterYear("");
-                }
-              : undefined
-          }
+          title={isFiltered ? "Tidak ada arsip yang cocok" : "Belum ada arsip"}
+          description={isFiltered ? "Ubah kata kunci atau hapus filter untuk melihat arsip lain." : "Pengurus belum mengunggah arsip yang bisa dilihat anggota."}
+          actionLabel={isFiltered ? "Hapus filter" : undefined}
+          onAction={isFiltered ? resetFilters : undefined}
         />
       ) : (
-        <div className="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 rounded-xl overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[720px]">
-              <thead className="bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700/60">
-                <tr>
-                  {["No. Arsip", "Judul", "Kategori", "Periode", "Tipe", "Divisi", "Akses", "Aksi"].map((h) => (
-                    <th
-                      key={h}
-                      className="text-left px-4 py-3 text-slate-600 dark:text-slate-400 font-semibold text-xs uppercase tracking-wider"
-                    >
-                      {h}
-                    </th>
-                  ))}
+        <>
+          {/* Phones: one card per archive, action always visible */}
+          <ul className="md:hidden space-y-2.5">
+            {archives.map((a) => {
+              const state = stateOf(a);
+              return (
+                <li
+                  key={a.id}
+                  className={`rounded-xl border p-4 ${state === "in_cart" ? "border-[#0284c7]/50 bg-sky-50/60 dark:bg-sky-950/20 dark:border-sky-700" : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <TypeIcon a={a} />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-slate-900 dark:text-slate-100 break-words">{a.title}</div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+                        <CatalogCode>{a.archive_number}</CatalogCode>
+                        <span>Periode {a.year}</span>
+                        <span className="capitalize">{categoryLabel(a.category)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <StateLabel state={state} />
+                    <ActionButton a={a} state={state} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* Tablet and up: table */}
+          <div className="hidden md:block bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="border-b border-slate-200 dark:border-slate-800">
+                <tr className="text-left text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  <th scope="col" className="px-4 py-3">Arsip</th>
+                  <th scope="col" className="px-4 py-3">Kategori</th>
+                  <th scope="col" className="px-4 py-3">Periode</th>
+                  <th scope="col" className="px-4 py-3">Akses</th>
+                  <th scope="col" className="px-4 py-3 text-right"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/40">
-                {archives.map((a) => (
-                  <tr
-                    key={a.id}
-                    className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors"
-                  >
-                    <td className="px-4 py-3.5 font-mono text-xs text-slate-500 dark:text-slate-400">
-                      {a.archive_number}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div
-                        className="text-slate-900 dark:text-slate-100 font-medium max-w-56 truncate"
-                        title={a.title}
-                      >
-                        {a.title}
-                      </div>
-                      {a.description && (
-                        <div
-                          className="text-xs text-slate-500 dark:text-slate-400 max-w-56 truncate mt-0.5"
-                          title={a.description}
-                        >
-                          {a.description}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300 capitalize text-xs">
-                      {a.category?.replace(/_/g, " ")}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span className="px-2 py-0.5 bg-sky-50 dark:bg-sky-950/40 text-[#0284c7] dark:text-[#38bdf8] border border-sky-200 dark:border-sky-800 rounded text-xs font-medium">
-                        {a.year}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium ${
-                          a.drive_type === "folder"
-                            ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
-                            : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
-                        }`}
-                      >
-                        {a.drive_type === "folder" ? (
-                          <>
-                            <Folder className="w-3.5 h-3.5" /> Folder
-                          </>
-                        ) : (
-                          <>
-                            <FileText className="w-3.5 h-3.5" /> File
-                          </>
-                        )}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300 text-xs">
-                      {a.division || "-"}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex gap-1 flex-wrap max-w-40" title={a.access_level}>
-                        {a.access_level?.split(",").map((r) => (
-                          <span
-                            key={r}
-                            className="px-2 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600 rounded text-[10px] capitalize font-medium"
-                          >
-                            {r}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      {(() => {
-                        const state = borrowState(a);
-                        return (
-                          <div className="flex items-center gap-1.5">
-                            <Button size="sm" variant={state === "open" ? "primary" : "secondary"} onClick={() => handleOpenDoc(a)}>
-                              <Eye className="w-3.5 h-3.5 mr-1" /> Buka
-                            </Button>
-                            {state === "pending" && (
-                              <span className="text-xs text-amber-700 dark:text-amber-400 font-medium whitespace-nowrap">Menunggu persetujuan</span>
-                            )}
-                            {(state === "available" || state === "in_cart") && (
-                              <Button
-                                size="sm"
-                                variant={state === "in_cart" ? "success" : "primary"}
-                                onClick={() => toggleCart(a)}
-                                aria-pressed={state === "in_cart"}
-                                title={state === "in_cart" ? "Keluarkan dari daftar pinjam" : "Masukkan ke daftar pinjam"}
-                                className="whitespace-nowrap"
-                              >
-                                {state === "in_cart" ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                                {state === "in_cart" ? "Di daftar" : "Pinjam"}
-                              </Button>
-                            )}
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {archives.map((a) => {
+                  const state = stateOf(a);
+                  return (
+                    <tr key={a.id} className={state === "in_cart" ? "bg-sky-50/60 dark:bg-sky-950/20" : "hover:bg-slate-50 dark:hover:bg-slate-800/40"}>
+                      <td className="px-4 py-3">
+                        <div className="flex items-start gap-3">
+                          <TypeIcon a={a} />
+                          <div className="min-w-0">
+                            <div className="font-medium text-slate-900 dark:text-slate-100 max-w-md truncate" title={a.title}>{a.title}</div>
+                            <div className="mt-1 flex items-center gap-2">
+                              <CatalogCode>{a.archive_number}</CatalogCode>
+                              {a.division && <span className="text-xs text-slate-600 dark:text-slate-400 truncate">{a.division}</span>}
+                            </div>
                           </div>
-                        );
-                      })()}
-                    </td>
-                  </tr>
-                ))}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-slate-300 capitalize">{categoryLabel(a.category)}</td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-slate-300 tabular-nums">{a.year}</td>
+                      <td className="px-4 py-3"><StateLabel state={state} /></td>
+                      <td className="px-4 py-3 text-right"><ActionButton a={a} state={state} /></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+          </div>
+        </>
+      )}
+
+      {/* Checkout bar: visible while the borrow list has items */}
+      {cart.items.length > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 lg:left-64 z-20 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div className="min-w-0 text-sm">
+              <div className="font-semibold text-slate-900 dark:text-slate-100">{cart.items.length} arsip di daftar pinjam</div>
+              <div className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                {cart.items.filter((i) => i.drive_type !== "folder").length} file, {cart.items.filter((i) => i.drive_type === "folder").length} folder
+              </div>
+            </div>
+            <Button onClick={() => setCheckoutOpen(true)} className="shrink-0 min-h-[44px]">
+              <ShoppingBasket className="w-4 h-4" aria-hidden="true" /> Ajukan pinjam
+            </Button>
           </div>
         </div>
       )}
 
-      {/* Preview Modal */}
+      {checkoutOpen && <BorrowCheckoutModal onClose={() => setCheckoutOpen(false)} onSubmitted={fetchMyRequests} />}
+
       <Modal
         isOpen={previewModal.open}
         onClose={() => setPreviewModal({ open: false, archive: null, previewUrl: null })}
-        title={previewModal.archive?.title || "Preview Dokumen"}
+        title={previewModal.archive?.title || "Pratinjau"}
         size="xl"
       >
         <div className="space-y-4">
-          <div className="flex items-center flex-wrap gap-3 text-xs">
-            <span className="px-2 py-0.5 bg-sky-50 dark:bg-sky-950/40 text-[#0284c7] dark:text-[#38bdf8] border border-sky-200 dark:border-sky-800 rounded font-medium">
-              Periode {previewModal.archive?.year}
-            </span>
-            <span className="text-slate-600 dark:text-slate-400 capitalize font-medium">
-              {previewModal.archive?.category?.replace(/_/g, " ")}
-            </span>
-            <div className="flex gap-1 flex-wrap">
-              {previewModal.archive?.access_level?.split(",").map((r) => (
-                <span
-                  key={r}
-                  className="px-2 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600 rounded capitalize"
-                >
-                  {r}
-                </span>
-              ))}
-            </div>
+          <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+            <CatalogCode>{previewModal.archive?.archive_number}</CatalogCode>
+            <span>Periode {previewModal.archive?.year}</span>
+            <span className="capitalize">{categoryLabel(previewModal.archive?.category)}</span>
           </div>
 
-          <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <span>Dokumen ini hanya untuk ditinjau. Dilarang mendistribusikan konten ini keluar organisasi.</span>
-          </div>
+          <p className="flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            Hanya untuk ditinjau. Jangan sebarkan isi arsip ke luar organisasi.
+          </p>
 
           {previewModal.archive?.drive_type === "folder" ? (
-            <DriveFolderBrowser
-              rootFolderId={previewModal.archive?.drive_file_id}
-              rootFolderName={previewModal.archive?.title}
-            />
+            <DriveFolderBrowser rootFolderId={previewModal.archive?.drive_file_id} rootFolderName={previewModal.archive?.title} />
           ) : (
-            <div
-              className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 relative shadow-inner bg-slate-900 h-[60vh] sm:h-[520px]"
-            >
+            <div className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 relative bg-slate-900 h-[60vh] sm:h-[520px]">
               {previewModal.previewUrl && (
                 <>
-                  <iframe
-                    src={previewModal.previewUrl}
-                    className="w-full h-full"
-                    title="Document Preview"
-                    allow="autoplay"
-                  />
-                  <div
-                    className="absolute top-0 right-0 w-16 h-16 z-10 bg-transparent cursor-not-allowed"
-                    title="Pop-out dibatasi"
-                  />
+                  <iframe src={previewModal.previewUrl} className="w-full h-full" title={previewModal.archive?.title || "Pratinjau dokumen"} allow="autoplay" />
+                  <div className="absolute top-0 right-0 w-16 h-16 z-10 bg-transparent cursor-not-allowed" title="Pop-out dibatasi" />
                 </>
               )}
             </div>
           )}
         </div>
       </Modal>
-
-      {/* Request Access Modal */}
-      <Modal
-        isOpen={requestModal.open}
-        onClose={() => setRequestModal({ open: false, archive: null })}
-        title="Ajukan Permintaan Akses"
-        size="md"
-      >
-        <form onSubmit={handleRequestAccess} className="space-y-4">
-          <div className="p-3.5 bg-sky-50 dark:bg-slate-700/50 rounded-xl border border-sky-100 dark:border-slate-600">
-            <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Lock className="w-4 h-4 text-[#0284c7] dark:text-[#38bdf8]" />
-              {requestModal.archive?.title}
-            </div>
-            <div className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-              Dokumen ini bersifat terbatas dan memerlukan persetujuan admin UKM untuk dapat diakses.
-            </div>
-          </div>
-
-          {reqError && (
-            <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-600 dark:text-red-400 text-sm">
-              {reqError}
-            </div>
-          )}
-
-          <Textarea
-            label="Alasan Permintaan Akses"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Jelaskan secara rinci mengapa Anda memerlukan akses ke dokumen arsip ini..."
-            rows={4}
-            required
-          />
-
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            Jika disetujui, akses akan diberikan secara otomatis selama masa aktif (default: 24 jam).
-          </div>
-
-          <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 sm:justify-end pt-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setRequestModal({ open: false, archive: null })}
-            >
-              Batal
-            </Button>
-            {requestModal.archive && requestStatus[requestModal.archive.id] !== "pending" && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  if (!cart.has(requestModal.archive.id)) toggleCart(requestModal.archive);
-                  setRequestModal({ open: false, archive: null });
-                }}
-              >
-                <ShoppingBasket className="w-4 h-4" aria-hidden="true" />
-                {cart.has(requestModal.archive.id) ? "Sudah di daftar pinjam" : "Masukkan ke daftar pinjam"}
-              </Button>
-            )}
-            <Button type="submit" disabled={requesting}>
-              {requesting ? "Mengirim Permintaan..." : "Kirim Permintaan"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-      {/* Checkout bar: visible while the borrow list has items */}
-      {cart.items.length > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 lg:left-64 z-30 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3">
-          <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
-            <div className="min-w-0 text-sm">
-              <div className="font-semibold text-slate-900 dark:text-slate-100">
-                {cart.items.length} arsip di daftar pinjam
-              </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400 truncate">
-                {cart.items.filter((i) => i.drive_type !== "folder").length} file, {cart.items.filter((i) => i.drive_type === "folder").length} folder
-              </div>
-            </div>
-            <Button onClick={() => setCheckoutOpen(true)} className="shrink-0 min-h-[44px]">
-              <ShoppingBasket className="w-4 h-4" aria-hidden="true" />
-              Ajukan pinjam
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {checkoutOpen && (
-        <BorrowCheckoutModal onClose={() => setCheckoutOpen(false)} onSubmitted={fetchMyRequests} />
-      )}
     </div>
   );
 }
