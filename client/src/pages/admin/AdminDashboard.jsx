@@ -76,7 +76,7 @@ export default function AdminDashboard() {
             Pusat Kendali Operasional
           </h1>
           <p className="text-slate-600 dark:text-slate-400 text-sm mt-0.5">
-            Sistem Informasi Peminjaman Sarana & Arsip Dokumen UKM KPI
+            SIPENA KPI · Sistem Inventarisasi Penalaran dan Keilmuan
           </p>
         </div>
 

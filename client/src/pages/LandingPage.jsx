@@ -1,7 +1,6 @@
 import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
-  FolderArchive,
   Package,
   Archive,
   Clock,
@@ -27,6 +26,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
+import BrandMark from "../components/ui/BrandMark";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -185,15 +185,13 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           {/* Logo & Brand */}
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#0369a1] to-[#0284c7] text-white flex items-center justify-center shadow-sm shadow-[#0284c7]/25 ring-1 ring-white/20 group-hover:scale-105 transition-transform duration-200">
-              <FolderArchive className="w-5 h-5" />
-            </div>
+            <BrandMark className="w-10 h-10 rounded-xl" />
             <div>
-              <span className="font-bold text-slate-900 dark:text-slate-100 text-base leading-tight block">
-                SIMPAR UKM
+              <span className="font-bold text-slate-900 dark:text-slate-100 text-base leading-tight block tracking-wide">
+                SIPENA KPI
               </span>
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block tracking-tight">
-                Keilmuan & Penalaran Ilmiah
+              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block tracking-tight">
+                Inventarisasi Penalaran & Keilmuan
               </span>
             </div>
           </Link>
@@ -432,7 +430,7 @@ export default function LandingPage() {
                     <span className="w-3 h-3 rounded-full bg-slate-300 dark:bg-slate-600" />
                   </div>
                   <div className="text-xs font-mono text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-3 py-1 rounded-md border border-slate-200 dark:border-slate-700">
-                    simpar.ukm-kpi.ac.id
+                    sipena.ukm-kpi.ac.id
                   </div>
                   <div className="w-6" />
                 </div>
@@ -665,6 +663,48 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Identitas: arti nama SIPENA KPI */}
+      <section id="tentang" aria-labelledby="tentang-title" className="py-16 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          <div className="lg:col-span-5">
+            <div className="bg-white rounded-3xl border border-slate-200 dark:border-slate-700 p-6 sm:p-10 max-w-sm mx-auto lg:max-w-none">
+              <img
+                src="/logo-sipena.png"
+                alt="Logo SIPENA KPI: buku terbuka dengan pena bergaris sirkuit, di atas tulisan SIPENA KPI, Sistem Inventarisasi Penalaran dan Keilmuan"
+                className="w-full h-auto"
+                loading="lazy"
+              />
+            </div>
+          </div>
+          <div className="lg:col-span-7 space-y-5">
+            <h2 id="tentang-title" className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Arti nama SIPENA KPI
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
+              Sistem Inventarisasi Penalaran dan Keilmuan KPI. Setiap bagian namanya membawa arti.
+            </p>
+            <dl className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+              {[
+                { code: "S", term: "Sistem", desc: "Platform untuk mengelola dan mempermudah proses pendataan inventaris." },
+                { code: "I", term: "Inventarisasi", desc: "Fungsi utamanya: mencatat, mendata, dan mengelola inventaris secara terstruktur." },
+                { code: "PENA", term: "Pena", desc: "Simbol identitas UKM KPI yang lekat dengan keilmuan, kepenulisan, dan penalaran ilmiah. Pena mewakili proses menuangkan gagasan, mengembangkan pemikiran kritis, dan menghasilkan karya ilmiah." },
+                { code: "KPI", term: "KPI", desc: "Identitas lembaga: Unit Kegiatan Mahasiswa Keilmuan dan Penalaran Ilmiah Universitas Hasanuddin." },
+              ].map((row) => (
+                <div key={row.code} className="py-4 grid grid-cols-[4.5rem_1fr] sm:grid-cols-[5.5rem_1fr] gap-4 items-start">
+                  <dt className="font-mono text-sm font-bold text-[#082f49] dark:text-sky-200 border border-slate-300 dark:border-slate-600 rounded-[3px] px-2 py-1 text-center bg-white dark:bg-slate-900">
+                    {row.code}
+                  </dt>
+                  <dd>
+                    <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{row.term}</span>
+                    <span className="block text-sm text-slate-600 dark:text-slate-400 leading-relaxed mt-0.5">{row.desc}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </section>
+
       {/* Section 3: Sekretariat & Informasi Kontak */}
       <section id="sekretariat" className="py-16 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="secretariat-box bg-gradient-to-br from-white to-sky-50/50 dark:from-slate-900 dark:to-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-xs">
@@ -740,11 +780,9 @@ export default function LandingPage() {
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 bg-[#0284c7] text-white rounded-lg flex items-center justify-center">
-              <FolderArchive className="w-4 h-4" />
-            </div>
-            <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">
-              SIMPAR UKM KPI
+            <BrandMark className="w-8 h-8 rounded-lg" />
+            <span className="font-bold text-slate-900 dark:text-slate-100 text-sm tracking-wide">
+              SIPENA KPI
             </span>
             <span className="text-xs text-slate-400">
               v1.0.0
@@ -752,7 +790,7 @@ export default function LandingPage() {
           </div>
 
           <div className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-right">
-            Sistem Informasi Manajemen Peminjaman Sarana & Arsip Dokumen.
+            Sistem Inventarisasi Penalaran dan Keilmuan, UKM KPI Universitas Hasanuddin.
           </div>
         </div>
       </footer>

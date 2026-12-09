@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useLocation } from "react-router-dom";
-import { FolderArchive, Folder, FileText, LogIn, LinkIcon, Clock } from "lucide-react";
+import { Folder, FileText, LogIn, LinkIcon, Clock } from "lucide-react";
 import api from "../api/axios";
 import { useAuth } from "../contexts/AuthContext";
 import DriveFolderBrowser from "../components/ui/DriveFolderBrowser";
+import BrandMark from "../components/ui/BrandMark";
 
 const ERROR_COPY = {
   NOT_FOUND: { title: "Link tidak ditemukan", hint: "Pastikan alamatnya lengkap, atau minta link baru ke pengurus." },
@@ -47,7 +48,7 @@ export default function SharedAccessPage() {
   );
 
   useEffect(() => {
-    document.title = link ? `${link.name} · SIMPAR UKM KPI` : "Link Berbagi · SIMPAR UKM KPI";
+    document.title = link ? `${link.name} · SIPENA KPI` : "Link Berbagi · SIPENA KPI";
   }, [link]);
 
   const loginHref = `/login?next=${encodeURIComponent(location.pathname)}`;
@@ -61,10 +62,8 @@ export default function SharedAccessPage() {
             to={homeHref}
             className="inline-flex items-center gap-2.5 min-h-[44px] rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7]"
           >
-            <span className="w-8 h-8 rounded-lg bg-[#0284c7] text-white flex items-center justify-center" aria-hidden="true">
-              <FolderArchive className="w-4.5 h-4.5" />
-            </span>
-            <span className="font-bold text-slate-900 dark:text-slate-100">SIMPAR UKM KPI</span>
+            <BrandMark className="w-8 h-8 rounded-lg" />
+            <span className="font-bold text-slate-900 dark:text-slate-100 tracking-wide">SIPENA KPI</span>
           </Link>
           {user ? (
             <span className="text-xs text-slate-600 dark:text-slate-400 truncate">Masuk sebagai {user.name}</span>

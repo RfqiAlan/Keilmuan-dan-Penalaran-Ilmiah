@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
-import { Menu, FolderArchive, Moon, Sun } from "lucide-react";
+import { Menu, Moon, Sun } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Avatar from "../ui/Avatar";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
+import BrandMark from "../ui/BrandMark";
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -27,10 +28,8 @@ export default function AppLayout() {
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
-            <div className="w-7 h-7 shrink-0 rounded-md bg-sky-400 text-[#082f49] flex items-center justify-center" aria-hidden="true">
-              <FolderArchive className="w-4 h-4" />
-            </div>
-            <span className="font-bold text-white text-sm truncate">SIMPAR UKM</span>
+            <BrandMark className="w-8 h-8 rounded-md" />
+            <span className="font-bold text-white text-sm tracking-wide truncate">SIPENA KPI</span>
           </div>
 
           <div className="flex items-center gap-1 shrink-0">

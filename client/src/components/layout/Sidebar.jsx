@@ -14,7 +14,6 @@ import {
   Moon,
   Sun,
   LogOut,
-  FolderArchive,
   Link2,
   X,
 } from "lucide-react";
@@ -22,6 +21,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import api from "../../api/axios";
 import Avatar from "../ui/Avatar";
+import BrandMark from "../ui/BrandMark";
 
 // Grouped by the job the user is doing, so related pages sit together.
 const adminNav = [
@@ -119,12 +119,10 @@ export default function Sidebar({ isOpen, onClose }) {
       >
         <div className="px-5 pt-5 pb-4 flex items-start justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-lg bg-sky-400 text-[#082f49] flex items-center justify-center" aria-hidden="true">
-              <FolderArchive className="w-5 h-5" />
-            </div>
+            <BrandMark className="w-10 h-10 rounded-lg" />
             <div className="min-w-0">
-              <div className="font-bold text-white leading-tight">SIMPAR UKM</div>
-              <div className="text-xs text-sky-200 leading-tight truncate">Keilmuan &amp; Penalaran Ilmiah</div>
+              <div className="font-bold text-white leading-tight tracking-wide">SIPENA KPI</div>
+              <div className="text-[11px] text-sky-200 leading-snug">Sistem Inventarisasi Penalaran &amp; Keilmuan</div>
             </div>
           </div>
           <button

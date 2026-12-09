@@ -30,7 +30,7 @@ app.use("/api/shared",         require("./routes/shared.routes"));
 // Health Check
 app.get("/", (req, res) => {
   res.json({
-    message: "SIMPAR UKM API berjalan ✅",
+    message: "SIPENA KPI API berjalan",
     version: "1.0.0",
     docs: "https://github.com/your-repo",
   });
@@ -51,7 +51,7 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 if (process.env.NODE_ENV !== "production") {
   app.listen(PORT, () => {
-    console.log(`🚀 SIMPAR UKM Server berjalan di http://localhost:${PORT}`);
+    console.log(`SIPENA KPI server berjalan di http://localhost:${PORT}`);
   });
 }
 

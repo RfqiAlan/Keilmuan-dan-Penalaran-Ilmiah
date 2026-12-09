@@ -1,11 +1,12 @@
 import { useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FolderArchive, Upload, UserPlus, ArrowLeft } from "lucide-react";
+import { Upload, UserPlus, ArrowLeft } from "lucide-react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import api from "../../api/axios";
 import { Input, Select } from "../../components/ui/Input";
 import Button from "../../components/ui/Button";
+import BrandMark from "../../components/ui/BrandMark";
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -75,11 +76,9 @@ export default function RegisterPage() {
 
         {/* Header */}
         <div className="register-header text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#0284c7] text-white shadow-md shadow-[#0284c7]/20 mb-3.5 border border-sky-400/30">
-            <FolderArchive className="w-7 h-7 stroke-[1.8]" />
-          </div>
+          <BrandMark className="w-16 h-16 rounded-2xl mb-3.5 shadow-sm" />
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            SIMPAR UKM KPI
+            SIPENA KPI
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
             Pendaftaran Akun Anggota & Pengurus UKM

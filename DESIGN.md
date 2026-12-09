@@ -1,6 +1,12 @@
-# Design Direction — SIMPAR UKM KPI
+# Design Direction: SIPENA KPI
 
-Sistem Informasi Manajemen & Penalaran Ilmiah (SIMPAR UKM KPI).
+SIPENA KPI: Sistem Inventarisasi Penalaran dan Keilmuan KPI, milik UKM Keilmuan dan Penalaran Ilmiah Universitas Hasanuddin.
+
+## 0. Logo & Nama
+- **Logo:** buku terbuka dengan pena bergaris sirkuit (`logo.jpg`). Aset web ada di `client/public/`: `logo-mark.png` (simbol, latar transparan), `logo-sipena.png` (logo lengkap), `favicon.png`, `apple-touch-icon.png`.
+- **Pemakaian:** simbol selalu di atas petak putih (`components/ui/BrandMark.jsx`) supaya sisi navy tetap terlihat di sidebar navy dan mode gelap. Logo lengkap hanya di atas latar putih.
+- **Warna logo:** navy `#092442`, cyan `#05a6c3`. Navy sidebar `#082f49` dan primary `#0284c7` sudah satu keluarga.
+- **Arti nama:** S = Sistem, I = Inventarisasi, PENA = simbol keilmuan, kepenulisan, dan penalaran ilmiah, KPI = identitas lembaga.
 
 ## 1. Identity & Personality
 - **Karakter:** Akademis, terpercaya, terstruktur, modern, dan fungsional.

@@ -1,9 +1,10 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { FolderArchive, Clock, ShieldCheck, CheckCircle2, Lock, ArrowLeft, RefreshCw } from "lucide-react";
+import { Clock, ShieldCheck, CheckCircle2, Lock, ArrowLeft, RefreshCw } from "lucide-react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import Button from "../../components/ui/Button";
+import BrandMark from "../../components/ui/BrandMark";
 
 export default function PendingVerificationPage() {
   const pageRef = useRef(null);
@@ -37,15 +38,13 @@ export default function PendingVerificationPage() {
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center px-4">
         {/* Brand Header */}
         <div className="pending-header inline-flex items-center justify-center gap-3 mb-6">
-          <div className="w-12 h-12 bg-gradient-to-tr from-[#0369a1] to-[#0284c7] text-white rounded-2xl flex items-center justify-center shadow-lg shadow-[#0284c7]/25 ring-1 ring-white/20">
-            <FolderArchive className="w-6 h-6" />
-          </div>
+          <BrandMark className="w-12 h-12 rounded-2xl shadow-sm" />
           <div className="text-left">
             <span className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 block leading-tight">
-              SIMPAR UKM
+              SIPENA KPI
             </span>
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block tracking-wide uppercase">
-              Sistem Informasi Peminjaman & Arsip
+              Inventarisasi Penalaran & Keilmuan
             </span>
           </div>
         </div>
@@ -68,7 +67,7 @@ export default function PendingVerificationPage() {
           </div>
 
           <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
-            Terima kasih telah mendaftar di portal SIMPAR UKM. Berkas KTA dan Nomor Registrasi Anggota (NRA) Anda sedang dalam tahap verifikasi oleh pengurus UKM.
+            Terima kasih telah mendaftar di SIPENA KPI. Berkas KTA dan Nomor Registrasi Anggota (NRA) Anda sedang dalam tahap verifikasi oleh pengurus UKM.
           </p>
 
           {/* Stepper Verification Progress */}
@@ -138,7 +137,7 @@ export default function PendingVerificationPage() {
         </div>
 
         <p className="mt-8 text-xs text-slate-500 dark:text-slate-500">
-          SIMPAR UKM Keilmuan & Penalaran Ilmiah
+          SIPENA KPI · UKM Keilmuan dan Penalaran Ilmiah Universitas Hasanuddin
         </p>
       </div>
     </div>

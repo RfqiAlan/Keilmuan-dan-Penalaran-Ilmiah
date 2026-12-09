@@ -25,7 +25,7 @@ const notifyAdminNewUser = async (newUser, ktaFile) => {
   }
 
   const mailOptions = {
-    from: `"SIMPAR UKM" <${process.env.SMTP_USER}>`,
+    from: `"SIPENA KPI" <${process.env.SMTP_USER}>`,
     to: process.env.SMTP_USER, // Sends email to itself (the admin email)
     subject: "🚨 Pendaftaran Anggota Baru - Menunggu Verifikasi",
     html: `
@@ -35,7 +35,7 @@ const notifyAdminNewUser = async (newUser, ktaFile) => {
         </div>
         <div style="padding: 20px;">
           <p>Halo Admin,</p>
-          <p>Terdapat anggota baru yang mendaftar di sistem SIMPAR UKM dan akunnya sedang dalam status <strong>Menunggu Verifikasi (Pending)</strong>.</p>
+          <p>Terdapat anggota baru yang mendaftar di SIPENA KPI dan akunnya sedang dalam status <strong>Menunggu Verifikasi (Pending)</strong>.</p>
           
           <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
             <tr>
@@ -65,7 +65,7 @@ const notifyAdminNewUser = async (newUser, ktaFile) => {
           </div>
         </div>
         <div style="background-color: #f9f9f9; padding: 15px; text-align: center; font-size: 12px; color: #777;">
-          Email otomatis dari Sistem Informasi Peminjaman dan Arsip (SIMPAR) UKM
+          Email otomatis dari SIPENA KPI (Sistem Inventarisasi Penalaran dan Keilmuan KPI)
         </div>
       </div>
     `,
