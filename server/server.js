@@ -24,6 +24,8 @@ app.use("/api/archives",       require("./routes/archive.routes"));
 app.use("/api/access-requests",require("./routes/accessRequest.routes"));
 app.use("/api/dashboard",      require("./routes/dashboard.routes"));
 app.use("/api/activity-logs",  require("./routes/activityLog.routes"));
+app.use("/api/share-links",    require("./routes/shareLink.routes"));
+app.use("/api/shared",         require("./routes/shared.routes"));
 
 // Health Check
 app.get("/", (req, res) => {

@@ -11,6 +11,7 @@ import {
   Folder,
   FileText,
   AlertTriangle,
+  Share2,
 } from "lucide-react";
 import api from "../../api/axios";
 import { useAuth } from "../../contexts/AuthContext";
@@ -19,6 +20,7 @@ import Button from "../../components/ui/Button";
 import Modal from "../../components/ui/Modal";
 import { Input, Select, Textarea } from "../../components/ui/Input";
 import DriveFolderBrowser from "../../components/ui/DriveFolderBrowser";
+import ShareLinkModal from "../../components/ui/ShareLinkModal";
 import { SkeletonTable } from "../../components/ui/Skeleton";
 import EmptyState from "../../components/ui/EmptyState";
 import { useToast } from "../../contexts/ToastContext";
@@ -63,6 +65,7 @@ export default function AdminArchives() {
   const [previewModal, setPreviewModal] = useState({ open: false, archive: null });
   const [approveModal, setApproveModal] = useState({ open: false, archive: null });
   const [batchApproveModal, setBatchApproveModal] = useState(false);
+  const [shareModal, setShareModal] = useState({ open: false, archive: null, target: null, path: [] });
   const [batchApproving, setBatchApproving] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [form, setForm] = useState({});
@@ -226,6 +229,14 @@ export default function AdminArchives() {
       setBatchApproving(false);
     }
   };
+
+  // Sharing bypasses role-based access, so it is limited to admin/sekretaris
+  // and to archives that already passed approval.
+  const canShare = (archive) =>
+    ["admin", "sekretaris"].includes(user?.role) && (archive.approval_status || "approved") === "approved";
+
+  const openShare = (archive, target = null, path = []) =>
+    setShareModal({ open: true, archive, target, path });
 
   // Check if current user can approve this archive
   const canApprove = (archive) => {
@@ -483,6 +494,17 @@ export default function AdminArchives() {
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </Button>
+                          {canShare(a) && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => openShare(a)}
+                              title={a.drive_type === "folder" ? "Bagikan folder arsip" : "Bagikan file arsip"}
+                              aria-label={`Bagikan arsip ${a.title}`}
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
                           {canApprove(a) && (
                             <Button
                               size="sm"
@@ -917,6 +939,11 @@ export default function AdminArchives() {
               <DriveFolderBrowser
                 rootFolderId={previewModal.archive.drive_file_id}
                 rootFolderName={previewModal.archive.title}
+                onShare={
+                  canShare(previewModal.archive)
+                    ? ({ item, path }) => openShare(previewModal.archive, item, path)
+                    : undefined
+                }
               />
             ) : (
               <div
@@ -937,6 +964,15 @@ export default function AdminArchives() {
           </div>
         )}
       </Modal>
+      {shareModal.open && (
+      <ShareLinkModal
+        isOpen={shareModal.open}
+        onClose={() => setShareModal({ open: false, archive: null, target: null, path: [] })}
+        archive={shareModal.archive}
+        target={shareModal.target}
+        path={shareModal.path}
+      />
+      )}
     </div>
   );
 }

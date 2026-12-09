@@ -132,6 +132,11 @@ export default function MyAccessRequestsPage() {
                             #{r.archive_number}
                           </span>
                         )}
+                        {r.batch_id && r.batch_size > 1 && (
+                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 text-[#0369a1] dark:text-[#38bdf8] border border-sky-200 dark:border-sky-800">
+                            Pengajuan #{r.batch_id} · {r.batch_size} arsip
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>

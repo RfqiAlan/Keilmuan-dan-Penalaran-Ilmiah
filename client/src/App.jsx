@@ -2,10 +2,12 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ToastProvider } from "./contexts/ToastContext";
+import { BorrowCartProvider } from "./contexts/BorrowCartContext";
 import { PrivateRoute, RoleRoute } from "./routes/ProtectedRoute";
 import AppLayout from "./components/layout/AppLayout";
 
 import LandingPage from "./pages/LandingPage";
+import SharedAccessPage from "./pages/SharedAccessPage";
 // Auth pages
 import LoginPage from "./pages/auth/LoginPage";
 import RegisterPage from "./pages/auth/RegisterPage";
@@ -20,6 +22,7 @@ import AdminArchives from "./pages/admin/AdminArchives";
 import AdminAccessRequests from "./pages/admin/AdminAccessRequests";
 import AdminActivityLogs from "./pages/admin/AdminActivityLogs";
 import AdminReports from "./pages/admin/AdminReports";
+import AdminShareLinks from "./pages/admin/AdminShareLinks";
 
 // Member pages
 import MemberDashboard from "./pages/member/MemberDashboard";
@@ -37,12 +40,15 @@ export default function App() {
       <BrowserRouter>
         <AuthProvider>
           <ToastProvider>
+          <BorrowCartProvider>
             <Routes>
             {/* Public Routes */}
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/pending-verification" element={<PendingVerificationPage />} />
+            {/* Access to a shared archive is decided per link, not by route guards. */}
+            <Route path="/s/:token" element={<SharedAccessPage />} />
 
             {/* Protected Routes (all logged in users) */}
             <Route element={<PrivateRoute />}>
@@ -61,6 +67,9 @@ export default function App() {
                 <Route element={<RoleRoute roles={["admin"]} />}>
                   <Route path="/admin/users" element={<AdminUsers />} />
                 </Route>
+                <Route element={<RoleRoute roles={["admin", "sekretaris"]} />}>
+                  <Route path="/admin/share-links" element={<AdminShareLinks />} />
+                </Route>
 
                 {/* Member Routes */}
                 <Route path="/dashboard" element={<MemberDashboard />} />
@@ -75,6 +84,7 @@ export default function App() {
             {/* Default Redirects */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </BorrowCartProvider>
           </ToastProvider>
         </AuthProvider>
       </BrowserRouter>

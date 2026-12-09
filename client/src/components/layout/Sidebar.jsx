@@ -15,6 +15,7 @@ import {
   Sun,
   LogOut,
   FolderArchive,
+  Link2,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -27,6 +28,7 @@ const adminNav = [
   { to: "/admin/items",          icon: Package,         label: "Barang" },
   { to: "/admin/borrowings",     icon: RefreshCw,       label: "Peminjaman" },
   { to: "/admin/archives",       icon: Archive,         label: "Arsip" },
+  { to: "/admin/share-links",    icon: Link2,           label: "Link Berbagi", roles: ["admin", "sekretaris"] },
   { to: "/admin/access-requests",icon: KeyRound,        label: "Permintaan Akses" },
   { to: "/admin/activity-logs",  icon: ClipboardList,   label: "Log Aktivitas" },
   { to: "/admin/reports",        icon: TrendingUp,      label: "Laporan" },

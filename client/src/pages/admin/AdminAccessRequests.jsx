@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { KeyRound, Check, X } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
+import { KeyRound, Check, X, Layers } from "lucide-react";
 import api from "../../api/axios";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
@@ -39,11 +39,26 @@ export default function AdminAccessRequests() {
     setActionModal({ open: true, type, request });
   };
 
+  // Rows from one checkout share a batch_id; show them under one header.
+  const batchItems = (batchId) => requests.filter((r) => r.batch_id === batchId);
+  const isBatchStart = (r, i) => r.batch_id && r.batch_size > 1 && (i === 0 || requests[i - 1].batch_id !== r.batch_id);
+
+  const openBatchAction = (type, first) => {
+    setNote("");
+    setDuration("1d");
+    const items = batchItems(first.batch_id).filter((r) => r.status === "pending");
+    setActionModal({ open: true, type, request: { ...first, batchPending: items } });
+  };
+
   const handleAction = async () => {
     setProcessing(true);
     const { type, request } = actionModal;
     try {
-      if (type === "approve") {
+      if (type === "approve_batch" || type === "reject_batch") {
+        const verb = type === "approve_batch" ? "approve" : "reject";
+        const res = await api.put(`/access-requests/batch/${request.batch_id}/${verb}`, { admin_note: note, duration });
+        showToast(res.data.message, verb === "approve" ? "success" : "info");
+      } else if (type === "approve") {
         await api.put(`/access-requests/${request.id}/approve`, { admin_note: note, duration });
         showToast("Permintaan akses berhasil disetujui!", "success");
       } else {
@@ -119,10 +134,38 @@ export default function AdminAccessRequests() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-700/40">
-                {requests.map((r) => (
+                {requests.map((r, i) => {
+                  const inBatch = r.batch_id && r.batch_size > 1;
+                  const pendingInBatch = inBatch ? batchItems(r.batch_id).filter((x) => x.status === "pending").length : 0;
+                  return (
+                  <Fragment key={r.id}>
+                  {isBatchStart(r, i) && (
+                    <tr className="bg-sky-50/70 dark:bg-sky-950/20">
+                      <td colSpan={7} className="px-4 py-2.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                          <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 min-w-0">
+                            <Layers className="w-4 h-4 shrink-0 text-[#0369a1] dark:text-[#38bdf8]" aria-hidden="true" />
+                            <span className="truncate">
+                              <strong className="text-slate-900 dark:text-slate-100">Pengajuan #{r.batch_id}</strong> oleh {r.user_name}: {r.batch_size} arsip dalam satu checkout
+                              {pendingInBatch > 0 && pendingInBatch < r.batch_size ? `, ${pendingInBatch} masih menunggu` : ""}
+                            </span>
+                          </div>
+                          {pendingInBatch > 0 && (
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <Button size="sm" variant="success" onClick={() => openBatchAction("approve_batch", r)}>
+                                <Check className="w-3.5 h-3.5" aria-hidden="true" /> Setujui semua ({pendingInBatch})
+                              </Button>
+                              <Button size="sm" variant="danger" onClick={() => openBatchAction("reject_batch", r)}>
+                                <X className="w-3.5 h-3.5" aria-hidden="true" /> Tolak semua
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                   <tr
-                    key={r.id}
-                    className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors"
+                    className={`hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors ${inBatch ? "bg-sky-50/30 dark:bg-sky-950/10" : ""}`}
                   >
                     <td className="px-4 py-3.5">
                       <div className="text-slate-900 dark:text-slate-100 font-medium">
@@ -178,7 +221,9 @@ export default function AdminAccessRequests() {
                       )}
                     </td>
                   </tr>
-                ))}
+                  </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -190,7 +235,11 @@ export default function AdminAccessRequests() {
         isOpen={actionModal.open}
         onClose={() => setActionModal({ open: false, type: "", request: null })}
         title={
-          actionModal.type === "approve"
+          actionModal.type === "approve_batch"
+            ? "Setujui Semua Arsip di Pengajuan"
+            : actionModal.type === "reject_batch"
+            ? "Tolak Semua Arsip di Pengajuan"
+            : actionModal.type === "approve"
             ? "Setujui Akses Dokumen"
             : "Tolak Permintaan Akses"
         }
@@ -202,16 +251,24 @@ export default function AdminAccessRequests() {
               <div className="text-slate-900 dark:text-slate-100 font-semibold">
                 {actionModal.request.user_name}
               </div>
-              <div className="text-slate-600 dark:text-slate-300 text-xs">
-                Dokumen: {actionModal.request.archive_title}
-              </div>
+              {actionModal.request.batchPending ? (
+                <ul className="text-slate-600 dark:text-slate-300 text-xs list-disc pl-4 space-y-0.5">
+                  {actionModal.request.batchPending.map((x) => (
+                    <li key={x.id}>{x.archive_title}</li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="text-slate-600 dark:text-slate-300 text-xs">
+                  Dokumen: {actionModal.request.archive_title}
+                </div>
+              )}
               <div className="text-slate-500 dark:text-slate-400 text-xs italic pt-1">
                 "{actionModal.request.reason}"
               </div>
             </div>
           )}
 
-          {actionModal.type === "approve" && (
+          {(actionModal.type === "approve" || actionModal.type === "approve_batch") && (
             <Select
               label="Durasi Akses Diberikan"
               value={duration}
@@ -245,12 +302,16 @@ export default function AdminAccessRequests() {
               Batal
             </Button>
             <Button
-              variant={actionModal.type === "reject" ? "danger" : "success"}
+              variant={actionModal.type.startsWith("reject") ? "danger" : "success"}
               onClick={handleAction}
               disabled={processing}
             >
               {processing
                 ? "Memproses..."
+                : actionModal.type === "approve_batch"
+                ? `Beri akses ${actionModal.request?.batchPending?.length || ""} arsip`
+                : actionModal.type === "reject_batch"
+                ? "Tolak semua"
                 : actionModal.type === "approve"
                 ? "Beri Akses"
                 : "Tolak Permintaan"}

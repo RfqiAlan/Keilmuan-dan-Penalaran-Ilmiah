@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search, Folder, FileText, AlertTriangle, Archive, Eye, Lock } from "lucide-react";
+import { Search, Folder, FileText, AlertTriangle, Archive, Eye, Lock, Plus, Check, ShoppingBasket } from "lucide-react";
 import api from "../../api/axios";
 import { useAuth } from "../../contexts/AuthContext";
 import Badge from "../../components/ui/Badge";
@@ -11,6 +11,8 @@ import FilterChips from "../../components/ui/FilterChips";
 import { SkeletonTable } from "../../components/ui/Skeleton";
 import EmptyState from "../../components/ui/EmptyState";
 import { useToast } from "../../contexts/ToastContext";
+import { useBorrowCart, MAX_CART_ITEMS } from "../../contexts/BorrowCartContext";
+import BorrowCheckoutModal from "../../components/ui/BorrowCheckoutModal";
 
 const CATEGORIES = [
   "arsip_divisi",
@@ -42,10 +44,47 @@ export default function ArchivesPage() {
   const [reason, setReason] = useState("");
   const [requesting, setRequesting] = useState(false);
   const [reqError, setReqError] = useState("");
+  const cart = useBorrowCart();
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  // archive_id -> "approved" | "pending" for this member's live requests
+  const [requestStatus, setRequestStatus] = useState({});
+
+  const fetchMyRequests = () => {
+    api.get("/access-requests/my")
+      .then((r) => {
+        const map = {};
+        const now = new Date();
+        (r.data.requests || []).forEach((q) => {
+          const live = !q.expired_at || new Date(q.expired_at) > now;
+          if (!live) return;
+          if (q.status === "approved") map[q.archive_id] = "approved";
+          else if (q.status === "pending" && map[q.archive_id] !== "approved") map[q.archive_id] = "pending";
+        });
+        setRequestStatus(map);
+      })
+      .catch(() => setRequestStatus({}));
+  };
 
   useEffect(() => {
     fetchAvailableYears();
+    fetchMyRequests();
   }, []);
+
+  const hasRoleAccess = (a) => user?.role === "admin" || (a.access_level || "").split(",").includes(user?.role);
+  // Only archives the member cannot open yet and has not already requested can be borrowed.
+  const borrowState = (a) => {
+    if (hasRoleAccess(a) || requestStatus[a.id] === "approved") return "open";
+    if (requestStatus[a.id] === "pending") return "pending";
+    return cart.has(a.id) ? "in_cart" : "available";
+  };
+
+  const toggleCart = (a) => {
+    if (cart.has(a.id)) {
+      cart.remove(a.id);
+      return;
+    }
+    if (!cart.add(a)) showToast(`Daftar pinjam maksimal ${MAX_CART_ITEMS} arsip. Ajukan dulu yang sudah ada.`, "error");
+  };
 
   useEffect(() => {
     fetchArchives();
@@ -106,6 +145,8 @@ export default function ArchivesPage() {
     setReqError("");
     try {
       await api.post("/access-requests", { archive_id: requestModal.archive.id, reason });
+      cart.remove(requestModal.archive.id);
+      fetchMyRequests();
       setRequestModal({ open: false, archive: null });
       showToast("Permintaan akses berhasil dikirim! Tunggu persetujuan admin.", "success");
     } catch (err) {
@@ -118,7 +159,7 @@ export default function ArchivesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${cart.items.length > 0 ? "pb-24" : ""}`}>
       <div>
         <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Arsip Dokumen</h1>
         <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">
@@ -280,9 +321,32 @@ export default function ArchivesPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
-                      <Button size="sm" onClick={() => handleOpenDoc(a)}>
-                        <Eye className="w-3.5 h-3.5 mr-1" /> Buka
-                      </Button>
+                      {(() => {
+                        const state = borrowState(a);
+                        return (
+                          <div className="flex items-center gap-1.5">
+                            <Button size="sm" variant={state === "open" ? "primary" : "secondary"} onClick={() => handleOpenDoc(a)}>
+                              <Eye className="w-3.5 h-3.5 mr-1" /> Buka
+                            </Button>
+                            {state === "pending" && (
+                              <span className="text-xs text-amber-700 dark:text-amber-400 font-medium whitespace-nowrap">Menunggu persetujuan</span>
+                            )}
+                            {(state === "available" || state === "in_cart") && (
+                              <Button
+                                size="sm"
+                                variant={state === "in_cart" ? "success" : "primary"}
+                                onClick={() => toggleCart(a)}
+                                aria-pressed={state === "in_cart"}
+                                title={state === "in_cart" ? "Keluarkan dari daftar pinjam" : "Masukkan ke daftar pinjam"}
+                                className="whitespace-nowrap"
+                              >
+                                {state === "in_cart" ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                                {state === "in_cart" ? "Di daftar" : "Pinjam"}
+                              </Button>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))}
@@ -389,7 +453,7 @@ export default function ArchivesPage() {
             Jika disetujui, akses akan diberikan secara otomatis selama masa aktif (default: 24 jam).
           </div>
 
-          <div className="flex gap-3 justify-end pt-2">
+          <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 sm:justify-end pt-2">
             <Button
               type="button"
               variant="secondary"
@@ -397,12 +461,48 @@ export default function ArchivesPage() {
             >
               Batal
             </Button>
+            {requestModal.archive && requestStatus[requestModal.archive.id] !== "pending" && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  if (!cart.has(requestModal.archive.id)) toggleCart(requestModal.archive);
+                  setRequestModal({ open: false, archive: null });
+                }}
+              >
+                <ShoppingBasket className="w-4 h-4" aria-hidden="true" />
+                {cart.has(requestModal.archive.id) ? "Sudah di daftar pinjam" : "Masukkan ke daftar pinjam"}
+              </Button>
+            )}
             <Button type="submit" disabled={requesting}>
               {requesting ? "Mengirim Permintaan..." : "Kirim Permintaan"}
             </Button>
           </div>
         </form>
       </Modal>
+      {/* Checkout bar: visible while the borrow list has items */}
+      {cart.items.length > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 lg:left-64 z-30 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3">
+          <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+            <div className="min-w-0 text-sm">
+              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                {cart.items.length} arsip di daftar pinjam
+              </div>
+              <div className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                {cart.items.filter((i) => i.drive_type !== "folder").length} file, {cart.items.filter((i) => i.drive_type === "folder").length} folder
+              </div>
+            </div>
+            <Button onClick={() => setCheckoutOpen(true)} className="shrink-0 min-h-[44px]">
+              <ShoppingBasket className="w-4 h-4" aria-hidden="true" />
+              Ajukan pinjam
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {checkoutOpen && (
+        <BorrowCheckoutModal onClose={() => setCheckoutOpen(false)} onSubmitted={fetchMyRequests} />
+      )}
     </div>
   );
 }

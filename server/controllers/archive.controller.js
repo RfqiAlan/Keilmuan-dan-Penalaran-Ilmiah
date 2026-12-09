@@ -1,5 +1,6 @@
 const pool = require("../config/db");
 const logActivity = require("../middleware/logger");
+const { isDriveConfigured, listFolderItems } = require("../utils/driveFolder");
 
 // Categories that require dual approval (admin + sekretaris)
 const DUAL_APPROVAL_CATEGORIES = ["sk", "lpj", "arsip_karya"];
@@ -449,64 +450,15 @@ const getPreview = async (req, res) => {
 // GET /api/archives/drive/folder/:folderId — List contents of a Google Drive folder
 const listDriveFolder = async (req, res) => {
   try {
-    const { google } = require("googleapis");
-
-    if (!process.env.GOOGLE_CLIENT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
+    if (!isDriveConfigured()) {
       return res.status(500).json({ message: "Google Drive belum dikonfigurasi." });
     }
-
-    const auth = new google.auth.GoogleAuth({
-      credentials: {
-        client_email: process.env.GOOGLE_CLIENT_EMAIL,
-        private_key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, "\n"),
-      },
-      scopes: ["https://www.googleapis.com/auth/drive.readonly"],
-    });
-
-    const drive = google.drive({ version: "v3", auth });
     const folderId = req.params.folderId;
-
-    const response = await drive.files.list({
-      q: `'${folderId}' in parents AND trashed = false`,
-      fields: "files(id, name, mimeType, size, createdTime, modifiedTime, iconLink, thumbnailLink, shortcutDetails)",
-      orderBy: "folder,name",
-      pageSize: 200,
-    });
-
-    const items = response.data.files.map((file) => {
-      const isShortcut = file.mimeType === "application/vnd.google-apps.shortcut";
-      const targetId = isShortcut && file.shortcutDetails?.targetId ? file.shortcutDetails.targetId : file.id;
-      const targetMimeType = isShortcut && file.shortcutDetails?.targetMimeType ? file.shortcutDetails.targetMimeType : file.mimeType;
-      const isFolder = targetMimeType === "application/vnd.google-apps.folder";
-
-      return {
-        id: targetId,
-        shortcutId: isShortcut ? file.id : null,
-        name: file.name,
-        mimeType: targetMimeType,
-        isFolder,
-        isShortcut,
-        size: file.size ? parseInt(file.size) : null,
-        createdTime: file.createdTime,
-        modifiedTime: file.modifiedTime,
-        iconLink: file.iconLink,
-        thumbnailLink: file.thumbnailLink,
-        previewUrl: isFolder
-          ? null
-          : `https://drive.google.com/file/d/${targetId}/preview`,
-      };
-    });
-
-    // Sort: folders first, then files, both alphabetically
-    items.sort((a, b) => {
-      if (a.isFolder && !b.isFolder) return -1;
-      if (!a.isFolder && b.isFolder) return 1;
-      return a.name.localeCompare(b.name);
-    });
-
+    const items = await listFolderItems(folderId);
     res.json({ items, folderId });
   } catch (err) {
     console.error("listDriveFolder error:", err.message);
+    if (err.code === 400) return res.status(400).json({ message: err.message });
     if (err.code === 404) return res.status(404).json({ message: "Folder tidak ditemukan." });
     res.status(500).json({ message: "Gagal mengakses Google Drive." });
   }

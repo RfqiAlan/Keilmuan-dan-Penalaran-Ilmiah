@@ -1,25 +1,34 @@
-import { useEffect, useCallback } from "react";
+import { useEffect, useRef } from "react";
+
+// Open modals, oldest first. Escape and the scroll lock follow the top one,
+// so a modal opened on top of another closes on its own.
+const openStack = [];
 
 export default function Modal({ isOpen, onClose, title, children, size = "md" }) {
-  const handleKeyDown = useCallback(
-    (e) => {
-      if (e.key === "Escape") onClose();
-    },
-    [onClose]
-  );
+  const idRef = useRef(Symbol("modal"));
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-      window.addEventListener("keydown", handleKeyDown);
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", handleKeyDown);
+    if (!isOpen) return undefined;
+    const id = idRef.current;
+    openStack.push(id);
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && openStack[openStack.length - 1] === id) onCloseRef.current();
     };
-  }, [isOpen, handleKeyDown]);
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      const i = openStack.indexOf(id);
+      if (i !== -1) openStack.splice(i, 1);
+      if (openStack.length === 0) document.body.style.overflow = "";
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

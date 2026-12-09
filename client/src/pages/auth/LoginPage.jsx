@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FolderArchive, ArrowRight, ArrowLeft, KeyRound, Sparkles } from "lucide-react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -10,6 +10,10 @@ import Button from "../../components/ui/Button";
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Only same-site paths, so `next` cannot bounce users to another domain.
+  const rawNext = searchParams.get("next") || "";
+  const nextPath = rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/\\") ? rawNext : null;
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -39,7 +43,7 @@ export default function LoginPage() {
     try {
       const user = await login(form.email, form.password);
       const isAdmin = ["admin", "ketua", "sekretaris"].includes(user.role);
-      navigate(isAdmin ? "/admin/dashboard" : "/dashboard", { replace: true });
+      navigate(nextPath || (isAdmin ? "/admin/dashboard" : "/dashboard"), { replace: true });
     } catch (err) {
       const errorMsg = err.response?.data?.message || err.message || "Email atau kata sandi tidak sesuai.";
       setError(errorMsg);

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, X, Folder, FileText, ArrowLeft } from "lucide-react";
+import { Search, X, Share2 } from "lucide-react";
 import api from "../../api/axios";
 
 // Icons
@@ -25,6 +25,20 @@ const FileIcon = ({ mimeType }) => {
   return <span className="text-3xl">{getEmoji()}</span>;
 };
 
+const ShareButton = ({ label, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="cursor-pointer shrink-0 inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg text-xs font-semibold
+      text-[#0369a1] dark:text-[#38bdf8] bg-white dark:bg-slate-800 border border-sky-200 dark:border-sky-800
+      hover:bg-sky-50 dark:hover:bg-sky-950/40 active:bg-sky-100 dark:active:bg-sky-900/40 transition-colors
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7]"
+  >
+    <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+    {label}
+  </button>
+);
+
 const formatFileSize = (bytes) => {
   if (!bytes) return "-";
   if (bytes < 1024) return `${bytes} B`;
@@ -32,7 +46,15 @@ const formatFileSize = (bytes) => {
   return `${(bytes / 1048576).toFixed(1)} MB`;
 };
 
-export default function DriveFolderBrowser({ rootFolderId, rootFolderName }) {
+const defaultLoadItems = (folderId) => api.get(`/archives/drive/folder/${folderId}`);
+
+/**
+ * loadItems(folderId, path): returns an axios promise with `{ items }`.
+ *   `path` is the folder ids below the root, outermost first.
+ * onShare({ item, path }): when set, shows share buttons. `path` is the chain
+ *   of folder ids from the root down to the folder that contains `item`.
+ */
+export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadItems = defaultLoadItems, onShare }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -42,6 +64,7 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName }) {
   const [typeFilter, setTypeFilter] = useState("all"); // 'all' | 'folder' | 'file'
 
   const currentFolderId = breadcrumbs[breadcrumbs.length - 1].id;
+  const currentPath = breadcrumbs.slice(1).map((c) => c.id);
 
   useEffect(() => {
     fetchFolder(currentFolderId);
@@ -52,7 +75,7 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName }) {
     setError("");
     setPreviewFile(null);
     try {
-      const res = await api.get(`/archives/drive/folder/${folderId}`);
+      const res = await loadItems(folderId, breadcrumbs.slice(1).map((c) => c.id));
       setItems(res.data.items || []);
     } catch (err) {
       setError(err.response?.data?.message || "Gagal memuat isi folder.");
@@ -103,7 +126,7 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName }) {
     return (
       <div className="space-y-3">
         {/* Back button + file name */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <button
             onClick={handleBackToFolder}
             className="cursor-pointer flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-sm text-slate-800 dark:text-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7]"
@@ -111,10 +134,16 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName }) {
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 4L6 8L10 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
             Kembali
           </button>
-          <div className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200 font-medium truncate">
+          <div className="flex-1 min-w-0 flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200 font-medium">
             <FileIcon mimeType={previewFile.mimeType} />
             <span className="truncate">{previewFile.name}</span>
           </div>
+          {onShare && (
+            <ShareButton
+              label="Bagikan file ini"
+              onClick={() => onShare({ item: previewFile, path: currentPath })}
+            />
+          )}
         </div>
 
         {/* File preview iframe */}
@@ -134,7 +163,8 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName }) {
   return (
     <div className="space-y-3">
       {/* Breadcrumbs */}
-      <div className="flex items-center gap-1 flex-wrap px-1 py-2 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700/50">
+      <div className="flex items-center gap-2 flex-wrap px-1 py-1.5 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700/50">
+        <div className="flex-1 min-w-0 flex items-center gap-1 flex-wrap">
         {breadcrumbs.map((crumb, i) => (
           <div key={`${crumb.id}-${i}`} className="flex items-center gap-1">
             {i > 0 && <span className="text-slate-600 text-xs">/</span>}
@@ -150,6 +180,19 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName }) {
             </button>
           </div>
         ))}
+        </div>
+        {/* The root folder is shared from the archive itself; only subfolders get this button. */}
+        {onShare && breadcrumbs.length > 1 && (
+          <ShareButton
+            label="Bagikan folder ini"
+            onClick={() =>
+              onShare({
+                item: { id: currentFolderId, name: breadcrumbs[breadcrumbs.length - 1].name, isFolder: true },
+                path: currentPath.slice(0, -1),
+              })
+            }
+          />
+        )}
       </div>
 
       {/* Search & Filter Bar */}
@@ -258,12 +301,16 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName }) {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {filteredItems.map((item) => (
-            <button
+            <div
               key={item.id}
+              className="flex items-stretch rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-800/80
+                hover:border-[#0284c7]/40 transition-colors duration-150 overflow-hidden"
+            >
+            <button
               onClick={() => item.isFolder ? handleOpenFolder(item) : handleOpenFile(item)}
-              className="cursor-pointer flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-800/80
-                hover:bg-slate-50 dark:hover:bg-slate-700/60 hover:border-[#0284c7]/40 transition-all duration-150
-                text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7]"
+              className="flex-1 min-w-0 cursor-pointer flex items-center gap-3 p-3
+                hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors duration-150
+                text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0284c7]"
             >
               {/* Icon */}
               <div className="flex-shrink-0">
@@ -301,6 +348,20 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName }) {
                 )}
               </div>
             </button>
+            {onShare && (
+              <button
+                type="button"
+                onClick={() => onShare({ item, path: currentPath })}
+                aria-label={`Bagikan ${item.isFolder ? "folder" : "file"} ${item.name}`}
+                title={`Bagikan ${item.isFolder ? "folder" : "file"} ini`}
+                className="cursor-pointer shrink-0 w-11 flex items-center justify-center border-l border-slate-200 dark:border-slate-700/60
+                  text-slate-500 dark:text-slate-400 hover:text-[#0284c7] dark:hover:text-[#38bdf8] hover:bg-sky-50 dark:hover:bg-sky-950/40 active:bg-sky-100 dark:active:bg-sky-900/40
+                  transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0284c7]"
+              >
+                <Share2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+            </div>
           ))}
         </div>
       )}
