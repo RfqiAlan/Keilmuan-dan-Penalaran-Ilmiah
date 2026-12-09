@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Folder, FileText, Copy, ExternalLink, Ban, Link2, Lock, Globe } from "lucide-react";
+import { Search, Folder, FileText, Copy, ExternalLink, Ban, Link2, Users } from "lucide-react";
 import api from "../../api/axios";
 import Button from "../../components/ui/Button";
 import Modal from "../../components/ui/Modal";
@@ -186,16 +186,16 @@ export default function AdminShareLinks() {
                     <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 break-words">
                       Arsip {l.archive_number} · {l.archive_title}
                     </div>
-                    {l.note && (
-                      <div className="text-xs text-slate-800 dark:text-slate-200 mt-1.5 break-words">
-                        <span className="text-slate-600 dark:text-slate-400">Untuk:</span> {l.note}
-                      </div>
-                    )}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-600 dark:text-slate-400">
-                      <span className="inline-flex items-center gap-1">
-                        {l.require_login ? <Lock className="w-3 h-3" aria-hidden="true" /> : <Globe className="w-3 h-3" aria-hidden="true" />}
-                        {l.require_login ? "Wajib login" : "Tanpa login"}
+                    <div className="text-xs text-slate-800 dark:text-slate-200 mt-1.5 break-words flex items-start gap-1.5">
+                      <Users className="w-3.5 h-3.5 shrink-0 mt-px text-slate-500" aria-hidden="true" />
+                      <span>
+                        <span className="text-slate-600 dark:text-slate-400">Untuk:</span>{" "}
+                        {l.recipients?.length
+                          ? l.recipients.map((r) => r.name).join(", ")
+                          : l.note || "Belum ada penerima (hanya admin dan pembuat link)"}
                       </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-600 dark:text-slate-400">
                       <span>
                         {l.state === "revoked"
                           ? `Dicabut ${fmtDate(l.revoked_at)}`
@@ -238,7 +238,7 @@ export default function AdminShareLinks() {
           <div className="space-y-4">
             <p className="text-sm text-slate-700 dark:text-slate-300">
               Link untuk <strong className="text-slate-900 dark:text-slate-100 break-all">{revokeTarget.target_name}</strong>
-              {revokeTarget.note ? ` (${revokeTarget.note})` : ""} langsung berhenti bekerja. Penerima akan melihat pesan bahwa link sudah dicabut. Tindakan ini tidak bisa dibatalkan, tapi Anda bisa membuat link baru.
+              {revokeTarget.recipients?.length ? ` untuk ${revokeTarget.recipients.map((r) => r.name).join(", ")}` : ""} langsung berhenti bekerja. Penerima akan melihat pesan bahwa link sudah dicabut. Tindakan ini tidak bisa dibatalkan, tapi Anda bisa membuat link baru.
             </p>
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
               <Button variant="secondary" onClick={() => setRevokeTarget(null)}>Batal</Button>

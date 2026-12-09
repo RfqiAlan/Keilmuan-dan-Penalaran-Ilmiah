@@ -9,6 +9,7 @@ const ERROR_COPY = {
   NOT_FOUND: { title: "Link tidak ditemukan", hint: "Pastikan alamatnya lengkap, atau minta link baru ke pengurus." },
   REVOKED: { title: "Link sudah dicabut", hint: "Pengurus menonaktifkan link ini. Minta link baru jika masih perlu mengakses." },
   EXPIRED: { title: "Masa berlaku link habis", hint: "Minta pengurus membuat link baru jika masih perlu mengakses." },
+  NOT_RECIPIENT: { title: "Link ini bukan untuk akun Anda", hint: "Pengurus membagikan link ini untuk anggota tertentu. Kalau Anda memang penerimanya, keluar lalu masuk dengan akun yang benar, atau minta link sendiri ke pengurus." },
 };
 
 export default function SharedAccessPage() {
@@ -85,7 +86,7 @@ export default function SharedAccessPage() {
             <p className="text-sm text-slate-600 dark:text-slate-400">Memeriksa link...</p>
           </div>
         ) : error?.code === "LOGIN_REQUIRED" ? (
-          <StatusCard icon={LogIn} title="Masuk untuk membuka arsip ini" hint="Pengurus membatasi link ini untuk anggota yang punya akun SIMPAR.">
+          <StatusCard icon={LogIn} title="Masuk untuk membuka arsip ini" hint="Link ini hanya untuk anggota yang dipilih pengurus. Masuk dengan akun Anda untuk membukanya.">
             <Link
               to={loginHref}
               className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-lg text-sm font-medium bg-[#0284c7] hover:bg-[#0369a1] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"

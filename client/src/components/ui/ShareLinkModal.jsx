@@ -3,7 +3,8 @@ import { Folder, FileText, Copy, Check, ExternalLink } from "lucide-react";
 import api from "../../api/axios";
 import Modal from "./Modal";
 import Button from "./Button";
-import { Input, Select } from "./Input";
+import { Select } from "./Input";
+import RecipientPicker from "./RecipientPicker";
 import { useToast } from "../../contexts/ToastContext";
 import { shareUrlFor, copyText } from "../../utils/shareLink";
 
@@ -23,7 +24,8 @@ const EXPIRY_OPTIONS = [
  */
 export default function ShareLinkModal({ isOpen, onClose, archive, target, path = [] }) {
   const { showToast } = useToast();
-  const [form, setForm] = useState({ note: "", expires_in_days: "7", require_login: true });
+  const [form, setForm] = useState({ recipients: [], expires_in_days: "7" });
+  const [recipientError, setRecipientError] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState(null);
@@ -37,6 +39,11 @@ export default function ShareLinkModal({ isOpen, onClose, archive, target, path 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (form.recipients.length === 0) {
+      setRecipientError("Pilih minimal satu penerima.");
+      document.getElementById("share-recipients")?.focus();
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -44,8 +51,7 @@ export default function ShareLinkModal({ isOpen, onClose, archive, target, path 
         archive_id: archive.id,
         target_id: target?.id || null,
         path,
-        note: form.note,
-        require_login: form.require_login,
+        recipient_ids: form.recipients.map((u) => u.id),
         expires_in_days: form.expires_in_days ? Number(form.expires_in_days) : null,
       });
       setCreated(res.data.link);
@@ -118,7 +124,7 @@ export default function ShareLinkModal({ isOpen, onClose, archive, target, path 
               </Button>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              {created.require_login ? "Hanya bisa dibuka setelah login." : "Bisa dibuka siapa saja yang memegang link."}{" "}
+              Hanya bisa dibuka {created.recipients?.map((r) => r.name).join(", ")} setelah login.{" "}
               {created.expires_at
                 ? `Berlaku sampai ${new Date(created.expires_at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}.`
                 : "Berlaku sampai dicabut."}{" "}
@@ -139,13 +145,10 @@ export default function ShareLinkModal({ isOpen, onClose, archive, target, path 
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <Input
-              id="share-note"
-              label="Untuk siapa / keperluan (opsional)"
-              placeholder="Contoh: Nama anggota, pinjam karya PPKO"
-              value={form.note}
-              maxLength={500}
-              onChange={(e) => setForm({ ...form, note: e.target.value })}
+            <RecipientPicker
+              value={form.recipients}
+              onChange={(recipients) => { setForm({ ...form, recipients }); setRecipientError(""); }}
+              error={recipientError}
             />
 
             <Select
@@ -158,38 +161,6 @@ export default function ShareLinkModal({ isOpen, onClose, archive, target, path 
                 <option key={o.label} value={o.value}>{o.label}</option>
               ))}
             </Select>
-
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Siapa yang bisa membuka</legend>
-              {[
-                { value: true, title: "Anggota yang sudah login", desc: "Penerima harus masuk dengan akun SIMPAR. Setiap pembukaan tercatat atas namanya." },
-                { value: false, title: "Siapa saja yang punya link", desc: "Tanpa login. Cocok untuk pihak luar, tapi link bisa diteruskan ke orang lain." },
-              ].map((opt) => {
-                const checked = form.require_login === opt.value;
-                return (
-                  <label
-                    key={String(opt.value)}
-                    className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                      checked
-                        ? "border-[#0284c7] bg-sky-50 dark:bg-sky-950/30 dark:border-[#38bdf8]"
-                        : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/40"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="share-require-login"
-                      checked={checked}
-                      onChange={() => setForm({ ...form, require_login: opt.value })}
-                      className="mt-0.5 w-4 h-4 accent-[#0284c7] cursor-pointer"
-                    />
-                    <span>
-                      <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">{opt.title}</span>
-                      <span className="block text-xs text-slate-600 dark:text-slate-400 mt-0.5">{opt.desc}</span>
-                    </span>
-                  </label>
-                );
-              })}
-            </fieldset>
 
             {error && (
               <p role="alert" className="p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg text-sm text-red-700 dark:text-red-300">
