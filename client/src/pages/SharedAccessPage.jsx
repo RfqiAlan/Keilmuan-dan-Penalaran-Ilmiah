@@ -35,6 +35,11 @@ export default function SharedAccessPage() {
       .finally(() => setLoading(false));
   }, [token, authLoading, user?.id]);
 
+  const searchSharedItems = useCallback(
+    (q) => api.get(`/shared/${encodeURIComponent(token)}/search`, { params: { q } }),
+    [token]
+  );
+
   const loadSharedItems = useCallback(
     (_folderId, path) => api.get(`/shared/${encodeURIComponent(token)}/contents`, { params: { path: path.join(",") } }),
     [token]
@@ -130,6 +135,7 @@ export default function SharedAccessPage() {
                   rootFolderId={link.drive_id}
                   rootFolderName={link.name}
                   loadItems={loadSharedItems}
+                  searchItems={searchSharedItems}
                 />
               ) : (
                 <div className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 relative bg-slate-900 h-[70vh] sm:h-[640px]">

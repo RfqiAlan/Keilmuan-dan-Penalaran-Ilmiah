@@ -7,6 +7,7 @@ const {
   getReadonlyDrive,
   listFolderItems,
   resolveFolderPath,
+  searchFolderTree,
   parsePathParam,
   filePreviewUrl,
 } = require("../utils/driveFolder");
@@ -310,7 +311,27 @@ const getSharedFolderContents = async (req, res) => {
   }
 };
 
+// GET /api/shared/:token/search?q= : search the whole shared folder tree.
+// Results stay inside the shared folder because the walk starts there.
+const searchSharedFolder = async (req, res) => {
+  const q = String(req.query.q || "").trim();
+  if (q.length < 2) return res.status(400).json({ message: "Ketik minimal 2 huruf untuk mencari." });
+  try {
+    const access = await loadUsableLink(req, res);
+    if (!access) return;
+    if (access.link.target_type !== "folder") {
+      return res.status(400).json({ message: "Link ini untuk satu file, bukan folder." });
+    }
+    if (!isDriveConfigured()) return res.status(500).json({ message: "Google Drive belum dikonfigurasi." });
+    res.json(await searchFolderTree(access.link.drive_id, q));
+  } catch (err) {
+    console.error("searchSharedFolder error:", err.message);
+    res.status(isDriveError(err) ? 502 : 500).json({ message: isDriveError(err) ? "Gagal mencari di Google Drive." : "Server error." });
+  }
+};
+
 module.exports = {
+  searchSharedFolder,
   getShareLinks,
   createShareLink,
   revokeShareLink,

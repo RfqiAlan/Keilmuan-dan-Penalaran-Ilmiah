@@ -939,6 +939,7 @@ export default function AdminArchives() {
               <DriveFolderBrowser
                 rootFolderId={previewModal.archive.drive_file_id}
                 rootFolderName={previewModal.archive.title}
+                searchItems={(q) => api.get(`/archives/${previewModal.archive.id}/search`, { params: { q } })}
                 onShare={
                   canShare(previewModal.archive)
                     ? ({ item, path }) => openShare(previewModal.archive, item, path)

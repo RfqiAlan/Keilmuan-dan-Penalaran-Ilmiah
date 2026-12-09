@@ -94,6 +94,58 @@ const resolveFolderPath = async (rootId, path, drive = getReadonlyDrive()) => {
   return current;
 };
 
+/**
+ * Search every folder below `rootId` (breadth first) for items whose name
+ * contains `query`. Each result carries `path`: the folders between the root
+ * and the item, as [{ id, name }], so the client can open its location and
+ * the shared-link path check accepts it.
+ *
+ * Drive has no "descendant of" query, so this walks the tree. Limits keep a
+ * huge or cyclic tree (shortcuts can loop) from hanging the request.
+ */
+const searchFolderTree = async (rootId, query, drive = getReadonlyDrive(), opts = {}) => {
+  const { maxFolders = 250, maxResults = 100, concurrency = 8 } = opts;
+  const needle = query.trim().toLowerCase();
+  const results = [];
+  const visited = new Set([rootId]);
+  let queue = [{ id: rootId, path: [] }];
+  let scanned = 0;
+  let truncated = false;
+
+  while (queue.length > 0) {
+    const next = [];
+    for (let i = 0; i < queue.length; i += concurrency) {
+      if (scanned >= maxFolders) { truncated = true; break; }
+      const batch = queue.slice(i, Math.min(i + concurrency, i + maxFolders - scanned));
+      scanned += batch.length;
+      const listings = await Promise.all(batch.map((f) => listFolderItems(f.id, drive).then(
+        (items) => ({ folder: f, items }),
+        () => ({ folder: f, items: [] }) // one unreadable subfolder should not fail the search
+      )));
+      for (const { folder, items } of listings) {
+        for (const item of items) {
+          if (item.name.toLowerCase().includes(needle)) {
+            if (results.length >= maxResults) { truncated = true; break; }
+            results.push({ ...item, path: folder.path });
+          }
+          if (item.isFolder && !visited.has(item.id)) {
+            visited.add(item.id);
+            next.push({ id: item.id, path: [...folder.path, { id: item.id, name: item.name }] });
+          }
+        }
+      }
+    }
+    if (scanned >= maxFolders && next.length > 0) truncated = true;
+    queue = scanned >= maxFolders || results.length >= maxResults ? [] : next;
+  }
+
+  results.sort((a, b) => {
+    if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1;
+    return a.path.length - b.path.length || a.name.localeCompare(b.name);
+  });
+  return { results, truncated, foldersScanned: scanned };
+};
+
 const parsePathParam = (raw) => {
   if (!raw) return [];
   const list = Array.isArray(raw) ? raw : String(raw).split(",");
@@ -105,6 +157,7 @@ module.exports = {
   getReadonlyDrive,
   listFolderItems,
   resolveFolderPath,
+  searchFolderTree,
   parsePathParam,
   filePreviewUrl,
   isValidDriveId,

@@ -328,7 +328,11 @@ export default function ArchivesPage() {
           </p>
 
           {previewModal.archive?.drive_type === "folder" ? (
-            <DriveFolderBrowser rootFolderId={previewModal.archive?.drive_file_id} rootFolderName={previewModal.archive?.title} />
+            <DriveFolderBrowser
+              rootFolderId={previewModal.archive?.drive_file_id}
+              rootFolderName={previewModal.archive?.title}
+              searchItems={(q) => api.get(`/archives/${previewModal.archive.id}/search`, { params: { q } })}
+            />
           ) : (
             <div className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 relative bg-slate-900 h-[60vh] sm:h-[520px]">
               {previewModal.previewUrl && (

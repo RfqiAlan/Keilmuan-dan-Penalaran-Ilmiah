@@ -245,6 +245,7 @@ export default function MyAccessRequestsPage() {
             <DriveFolderBrowser
               rootFolderId={previewModal.archive?.drive_file_id}
               rootFolderName={previewModal.archive?.title}
+              searchItems={(q) => api.get(`/archives/${previewModal.archive.id}/search`, { params: { q } })}
             />
           ) : (
             <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 relative shadow-inner bg-slate-900 h-[60vh] sm:h-[520px]">

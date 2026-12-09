@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Search, X, Share2 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Search, X, Share2, Folder as FolderGlyph, FileText } from "lucide-react";
 import api from "../../api/axios";
 
 // Icons
@@ -53,8 +53,13 @@ const defaultLoadItems = (folderId) => api.get(`/archives/drive/folder/${folderI
  *   `path` is the folder ids below the root, outermost first.
  * onShare({ item, path }): when set, shows share buttons. `path` is the chain
  *   of folder ids from the root down to the folder that contains `item`.
+ * searchItems(query): when set, a query of 2+ letters searches every
+ *   subfolder (server side) instead of only the open folder. Resolves to
+ *   `{ data: { results: [{ ...item, path: [{ id, name }] }], truncated } }`.
  */
-export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadItems = defaultLoadItems, onShare }) {
+const MIN_DEEP_QUERY = 2;
+
+export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadItems = defaultLoadItems, onShare, searchItems }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -63,12 +68,57 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadI
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all"); // 'all' | 'folder' | 'file'
 
+  const [deep, setDeep] = useState({ status: "idle", results: [], truncated: false, message: "" });
+  const deepRequest = useRef(0);
+  // File picked from search results; opened once its folder has loaded.
+  const pendingPreview = useRef(null);
+
   const currentFolderId = breadcrumbs[breadcrumbs.length - 1].id;
   const currentPath = breadcrumbs.slice(1).map((c) => c.id);
+  const trimmedQuery = searchQuery.trim();
+  const deepMode = Boolean(searchItems) && trimmedQuery.length >= MIN_DEEP_QUERY;
 
   useEffect(() => {
     fetchFolder(currentFolderId);
   }, [currentFolderId]);
+
+  useEffect(() => {
+    if (!deepMode) return undefined;
+    const id = ++deepRequest.current;
+    const t = setTimeout(() => {
+      setDeep((d) => ({ ...d, status: "loading" }));
+      searchItems(trimmedQuery)
+        .then((res) => {
+          if (id !== deepRequest.current) return;
+          setDeep({ status: "done", results: res.data.results || [], truncated: Boolean(res.data.truncated), message: "" });
+        })
+        .catch((err) => {
+          if (id !== deepRequest.current) return;
+          setDeep({ status: "error", results: [], truncated: false, message: err.response?.data?.message || "Pencarian gagal. Coba lagi." });
+        });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [deepMode, trimmedQuery]);
+
+  // Jump to where a search result lives: open the folder itself, or open the
+  // file's folder and then preview the file.
+  const openSearchResult = (item) => {
+    const root = breadcrumbs[0];
+    const chain = [root, ...item.path.map((p) => ({ id: p.id, name: p.name }))];
+    setSearchQuery("");
+    setTypeFilter("all");
+    if (item.isFolder) {
+      setBreadcrumbs([...chain, { id: item.id, name: item.name }]);
+      return;
+    }
+    if (chain[chain.length - 1].id === currentFolderId) {
+      setBreadcrumbs(chain);
+      setPreviewFile(item);
+    } else {
+      pendingPreview.current = item;
+      setBreadcrumbs(chain);
+    }
+  };
 
   const fetchFolder = async (folderId) => {
     setLoading(true);
@@ -77,6 +127,10 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadI
     try {
       const res = await loadItems(folderId, breadcrumbs.slice(1).map((c) => c.id));
       setItems(res.data.items || []);
+      if (pendingPreview.current) {
+        setPreviewFile(pendingPreview.current);
+        pendingPreview.current = null;
+      }
     } catch (err) {
       setError(err.response?.data?.message || "Gagal memuat isi folder.");
       setItems([]);
@@ -106,8 +160,10 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadI
     setPreviewFile(null);
   };
 
-  const folderCount = items.filter((i) => i.isFolder).length;
-  const fileCount = items.filter((i) => !i.isFolder).length;
+  // In search mode the type pills count the search results, not the open folder.
+  const countSource = deepMode && deep.status === "done" ? deep.results : items;
+  const folderCount = countSource.filter((i) => i.isFolder).length;
+  const fileCount = countSource.length - folderCount;
 
   const filteredItems = items.filter((item) => {
     if (typeFilter === "folder" && !item.isFolder) return false;
@@ -196,22 +252,24 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadI
       </div>
 
       {/* Search & Filter Bar */}
-      {!loading && !error && items.length > 0 && (
+      {!loading && !error && (items.length > 0 || searchItems) && (
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-              type="text"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari berkas atau folder di dalam folder ini..."
-              className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg pl-9 pr-8 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#0284c7] placeholder-slate-400 transition-all"
+              placeholder={searchItems ? "Cari file atau folder, termasuk di semua subfolder" : "Cari file atau folder di folder ini"}
+              aria-label={searchItems ? "Cari file atau folder, termasuk di semua subfolder" : "Cari file atau folder di folder ini"}
+              className="w-full min-h-[40px] bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg pl-9 pr-10 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0284c7] placeholder-slate-500 transition-all [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="cursor-pointer absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                aria-label="Hapus pencarian"
+                className="cursor-pointer absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-md text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7]"
                 title="Hapus pencarian"
               >
                 <X className="w-3.5 h-3.5" />
@@ -230,7 +288,7 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadI
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
             >
-              Semua ({items.length})
+              Semua ({countSource.length})
             </button>
             <button
               type="button"
@@ -259,7 +317,17 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadI
       )}
 
       {/* Content */}
-      {loading ? (
+      {deepMode && !loading && !error ? (
+        <DeepResults
+          deep={deep}
+          query={trimmedQuery}
+          rootName={breadcrumbs[0].name}
+          typeFilter={typeFilter}
+          onOpen={openSearchResult}
+          onShare={onShare}
+          onClear={() => setSearchQuery("")}
+        />
+      ) : loading ? (
         <div className="flex items-center justify-center py-16">
           <div className="text-center space-y-3">
             <div className="animate-spin w-8 h-8 border-2 border-[#0284c7] border-t-transparent rounded-full mx-auto" />
@@ -367,7 +435,7 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadI
       )}
 
       {/* Item count & Footer */}
-      {!loading && items.length > 0 && (
+      {!loading && !deepMode && items.length > 0 && (
         <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between px-1 pt-1 border-t border-slate-100 dark:border-slate-800">
           <span>
             {searchQuery.trim() || typeFilter !== "all"
@@ -385,6 +453,91 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadI
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// Results of a search across every subfolder. Each row shows where the item
+// lives, because the same name can exist in several folders.
+function DeepResults({ deep, query, rootName, typeFilter, onOpen, onShare, onClear }) {
+  if (deep.status === "idle" || deep.status === "loading") {
+    return (
+      <div className="flex items-center justify-center gap-3 py-12 text-sm text-slate-600 dark:text-slate-400" role="status">
+        <div className="animate-spin w-5 h-5 border-2 border-[#0284c7] border-t-transparent rounded-full motion-reduce:animate-none" aria-hidden="true" />
+        Mencari "{query}" di semua subfolder...
+      </div>
+    );
+  }
+  if (deep.status === "error") {
+    return (
+      <div role="alert" className="p-4 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 rounded-lg text-sm text-red-700 dark:text-red-300">
+        {deep.message}
+      </div>
+    );
+  }
+
+  const results = deep.results.filter((r) =>
+    typeFilter === "folder" ? r.isFolder : typeFilter === "file" ? !r.isFolder : true
+  );
+
+  if (results.length === 0) {
+    return (
+      <div className="py-10 text-center space-y-2">
+        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Tidak ada yang cocok dengan "{query}"</p>
+        <p className="text-xs text-slate-600 dark:text-slate-400">Sudah dicari di folder ini dan semua subfoldernya.</p>
+        <button
+          type="button"
+          onClick={onClear}
+          className="cursor-pointer text-xs text-[#0369a1] dark:text-[#38bdf8] font-semibold underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7] rounded"
+        >
+          Hapus pencarian
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-slate-600 dark:text-slate-400" aria-live="polite">
+        {results.length} hasil untuk "{query}" di semua subfolder
+        {deep.truncated && ". Hasil dibatasi, persempit kata kunci kalau yang dicari belum muncul."}
+      </p>
+      <ul className="divide-y divide-slate-100 dark:divide-slate-700/60 border border-slate-200 dark:border-slate-700/60 rounded-xl overflow-hidden bg-white dark:bg-slate-800/80">
+        {results.map((r) => {
+          const location = [rootName, ...r.path.map((p) => p.name)].join(" / ");
+          return (
+            <li key={`${r.id}-${location}`} className="flex items-stretch">
+              <button
+                type="button"
+                onClick={() => onOpen(r)}
+                className="flex-1 min-w-0 flex items-center gap-3 px-3 py-2.5 text-left cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0284c7]"
+              >
+                {r.isFolder
+                  ? <FolderGlyph className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  : <FileText className="w-5 h-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />}
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{r.name}</span>
+                  <span className="block text-xs text-slate-600 dark:text-slate-400 truncate" title={location}>di {location}</span>
+                </span>
+                <span className="ml-auto shrink-0 text-xs font-semibold text-[#0369a1] dark:text-[#38bdf8]">
+                  {r.isFolder ? "Buka folder" : "Lihat"}
+                </span>
+              </button>
+              {onShare && (
+                <button
+                  type="button"
+                  onClick={() => onShare({ item: r, path: r.path.map((p) => p.id) })}
+                  aria-label={`Bagikan ${r.isFolder ? "folder" : "file"} ${r.name}`}
+                  title={`Bagikan ${r.isFolder ? "folder" : "file"} ini`}
+                  className="cursor-pointer shrink-0 w-11 flex items-center justify-center border-l border-slate-100 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 hover:text-[#0284c7] dark:hover:text-[#38bdf8] hover:bg-sky-50 dark:hover:bg-sky-950/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0284c7]"
+                >
+                  <Share2 className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

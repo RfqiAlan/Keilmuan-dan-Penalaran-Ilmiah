@@ -1,6 +1,6 @@
 const pool = require("../config/db");
 const logActivity = require("../middleware/logger");
-const { isDriveConfigured, listFolderItems } = require("../utils/driveFolder");
+const { isDriveConfigured, listFolderItems, searchFolderTree } = require("../utils/driveFolder");
 
 // Categories that require dual approval (admin + sekretaris)
 const DUAL_APPROVAL_CATEGORIES = ["sk", "lpj", "arsip_karya"];
@@ -447,6 +447,43 @@ const getPreview = async (req, res) => {
   }
 };
 
+// Same rule as the preview: admin, a role listed in access_level, or an
+// approved access request that has not expired.
+const canAccessArchive = async (user, archive) => {
+  if (user.role === "admin") return true;
+  const allowedRoles = archive.access_level ? archive.access_level.split(",") : [];
+  if (allowedRoles.includes(user.role)) return true;
+  const r = await pool.query(
+    `SELECT id FROM access_requests
+     WHERE user_id = $1 AND archive_id = $2 AND status = 'approved'
+       AND (expired_at IS NULL OR expired_at > NOW())
+     LIMIT 1`,
+    [user.id, archive.id]
+  );
+  return r.rows.length > 0;
+};
+
+// GET /api/archives/:id/search?q= : find files/folders by name anywhere
+// inside a folder archive, including nested subfolders.
+const searchArchiveFolder = async (req, res) => {
+  const q = String(req.query.q || "").trim();
+  if (q.length < 2) return res.status(400).json({ message: "Ketik minimal 2 huruf untuk mencari." });
+  try {
+    const archiveResult = await pool.query("SELECT * FROM archives WHERE id = $1", [req.params.id]);
+    if (archiveResult.rows.length === 0) return res.status(404).json({ message: "Arsip tidak ditemukan." });
+    const archive = archiveResult.rows[0];
+    if (archive.drive_type !== "folder") return res.status(400).json({ message: "Arsip ini bukan folder." });
+    if (!(await canAccessArchive(req.user, archive))) {
+      return res.status(403).json({ message: "Anda tidak memiliki izin untuk mengakses dokumen ini." });
+    }
+    if (!isDriveConfigured()) return res.status(500).json({ message: "Google Drive belum dikonfigurasi." });
+    res.json(await searchFolderTree(archive.drive_file_id, q));
+  } catch (err) {
+    console.error("searchArchiveFolder error:", err.message);
+    res.status(502).json({ message: "Gagal mencari di Google Drive." });
+  }
+};
+
 // GET /api/archives/drive/folder/:folderId — List contents of a Google Drive folder
 const listDriveFolder = async (req, res) => {
   try {
@@ -467,5 +504,5 @@ const listDriveFolder = async (req, res) => {
 module.exports = {
   getAllArchives, getAvailableYears, getPendingArchives, getArchiveById,
   createArchive, updateArchive, deleteArchive, approveArchive, approveAllArchives,
-  checkAccess, getPreview, listDriveFolder,
+  checkAccess, getPreview, listDriveFolder, searchArchiveFolder,
 };

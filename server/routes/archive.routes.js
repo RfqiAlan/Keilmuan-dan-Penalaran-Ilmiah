@@ -2,7 +2,7 @@ const router = require("express").Router();
 const {
   getAllArchives, getAvailableYears, getPendingArchives, getArchiveById,
   createArchive, updateArchive, deleteArchive, approveArchive, approveAllArchives,
-  checkAccess, getPreview, listDriveFolder,
+  checkAccess, getPreview, listDriveFolder, searchArchiveFolder,
 } = require("../controllers/archive.controller");
 const verifyToken = require("../middleware/auth");
 const requireRole = require("../middleware/role");
@@ -19,6 +19,7 @@ router.post("/approve-all", verifyToken, requireRole("admin", "sekretaris"), app
 
 router.get("/:id/access-check", verifyToken, checkAccess);
 router.get("/:id/preview", verifyToken, getPreview);
+router.get("/:id/search", verifyToken, searchArchiveFolder);
 router.get("/:id", verifyToken, getArchiveById);
 
 // Admin/Sekretaris routes
