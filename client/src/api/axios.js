@@ -12,11 +12,13 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Handle 401 globally: redirect to login
+// Handle 401 globally: redirect to login. A 401 from the login request itself
+// means wrong credentials, so let the login page show its message instead.
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    const isLoginAttempt = err.config?.url?.includes("/auth/login");
+    if (err.response?.status === 401 && !isLoginAttempt) {
       localStorage.removeItem("simpar_token");
       localStorage.removeItem("simpar_user");
       window.location.href = "/login";

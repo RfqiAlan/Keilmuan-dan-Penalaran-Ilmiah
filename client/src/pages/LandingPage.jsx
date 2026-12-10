@@ -1,325 +1,195 @@
 import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
-import {
-  Package,
-  Archive,
-  Clock,
-  ShieldCheck,
-  CheckCircle2,
-  ArrowRight,
-  Sun,
-  Moon,
-  IdCard,
-  FileText,
-  MapPin,
-  Calendar,
-  Layers,
-  Search,
-  ExternalLink,
-  ChevronRight,
-  Menu,
-  X,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, Sun, Moon, Menu, X, MapPin, Clock, Package, FolderOpen } from "lucide-react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import BrandMark from "../components/ui/BrandMark";
+import AuthScene from "../components/auth/AuthScene";
 
 gsap.registerPlugin(ScrollTrigger);
+
+const ADMIN_ROLES = ["admin", "ketua", "sekretaris", "bendahara", "koordinator"];
+
+const NAV = [
+  { href: "#layanan", label: "Layanan" },
+  { href: "#alur", label: "Alur" },
+  { href: "#tentang", label: "Arti nama" },
+  { href: "#sekretariat", label: "Sekretariat" },
+];
+
+const SERVICES = [
+  {
+    id: "peminjaman",
+    icon: Package,
+    code: "INV",
+    title: "Peminjaman alat kegiatan",
+    lead: "Proyektor, pointer, kabel roll, papan tulis, dan sarana lain untuk forum diskusi dan riset.",
+    points: [
+      ["Per jam atau per hari", "Pinjam 1 sampai 12 jam untuk presentasi, atau beberapa hari untuk seminar."],
+      ["Beberapa alat sekaligus", "Kumpulkan alat di keranjang, lalu ajukan dalam satu permohonan."],
+      ["Status dan jatuh tempo", "Lihat kapan permohonan disetujui dan kapan alat harus kembali."],
+    ],
+    to: "/items",
+    cta: "Lihat katalog alat",
+  },
+  {
+    id: "arsip",
+    icon: FolderOpen,
+    code: "ARS",
+    title: "Arsip dan karya ilmiah",
+    lead: "Modul pelatihan, laporan pertanggungjawaban, dan dokumen organisasi di Google Drive resmi KPI.",
+    points: [
+      ["Akses lewat izin", "Ajukan akses ke berkas atau folder. Pengurus memutuskan sesuai kebutuhan."],
+      ["Baca di dalam aplikasi", "Buka PDF dan telusuri folder Drive tanpa pindah aplikasi."],
+      ["Izin punya masa berlaku", "Akses berakhir otomatis, dari 1 hari sampai permanen."],
+    ],
+    to: "/archives",
+    cta: "Buka arsip",
+  },
+];
+
+const STEPS = [
+  ["Daftar", "Buat akun dengan Nomor Registrasi Anggota (NRA) dan foto KTA aktif."],
+  ["Diverifikasi", "Pengurus memeriksa KTA dan NRA. Akun aktif setelah disetujui."],
+  ["Ajukan", "Pilih alat dan durasinya, atau minta akses ke berkas arsip."],
+  ["Disetujui", "Sekretariat mengecek ketersediaan dan jadwal kegiatan."],
+  ["Ambil atau buka", "Ambil alat di sekretariat sesuai jadwal, atau buka arsip langsung di aplikasi."],
+];
+
+const NAME_PARTS = [
+  { code: "S", term: "Sistem", desc: "Platform untuk mengelola dan mempermudah proses pendataan inventaris." },
+  { code: "I", term: "Inventarisasi", desc: "Fungsi utamanya: mencatat, mendata, dan mengelola inventaris secara terstruktur." },
+  {
+    code: "PENA",
+    term: "Pena",
+    desc: "Simbol identitas UKM KPI yang lekat dengan keilmuan, kepenulisan, dan penalaran ilmiah. Pena mewakili proses menuangkan gagasan, mengembangkan pemikiran kritis, dan menghasilkan karya ilmiah.",
+  },
+  { code: "KPI", term: "KPI", desc: "Identitas lembaga: Unit Kegiatan Mahasiswa Keilmuan dan Penalaran Ilmiah Universitas Hasanuddin." },
+];
+
+const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#082f49]";
+const focusRingLight = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284c7] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950";
 
 export default function LandingPage() {
   const { user } = useAuth();
   const { isDarkMode, toggleTheme } = useTheme();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pageRef = useRef(null);
 
-  const containerRef = useRef(null);
-  const cardRef = useRef(null);
+  const dashboardPath = ADMIN_ROLES.includes(user?.role) ? "/admin/dashboard" : "/dashboard";
 
-  const dashboardPath = ["admin", "ketua", "sekretaris"].includes(user?.role)
-    ? "/admin/dashboard"
-    : "/dashboard";
-
-  // GSAP Choreography & ScrollTrigger
   useGSAP(
     () => {
-      const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (prefersReduced) return;
-
-      // Hero Timeline reveal
-      const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-      tl.from(".hero-badge", {
-        opacity: 0,
-        y: -14,
-        duration: 0.5,
-      })
-        .from(
-          ".hero-title",
-          {
-            opacity: 0,
-            y: 20,
-            duration: 0.7,
-          },
-          "-=0.3"
-        )
-        .from(
-          ".hero-desc",
-          {
-            opacity: 0,
-            y: 16,
-            duration: 0.6,
-          },
-          "-=0.4"
-        )
-        .from(
-          ".hero-actions",
-          {
-            opacity: 0,
-            y: 14,
-            duration: 0.5,
-          },
-          "-=0.4"
-        )
-        .from(
-          ".hero-spec-item",
-          {
-            opacity: 0,
-            y: 12,
-            stagger: 0.1,
-            duration: 0.5,
-          },
-          "-=0.3"
-        )
-        .from(
-          cardRef.current,
-          {
-            opacity: 0,
-            scale: 0.94,
-            y: 30,
-            duration: 0.85,
-            ease: "back.out(1.1)",
-          },
-          "-=0.6"
-        );
-
-      // Section 1: Layanan Pillar Cards
-      gsap.from(".pillar-card", {
-        scrollTrigger: {
-          trigger: "#layanan",
-          start: "top 82%",
-          toggleActions: "play none none none",
-        },
-        opacity: 0,
-        y: 35,
-        stagger: 0.2,
-        duration: 0.75,
-        ease: "power2.out",
-      });
-
-      // Section 2: Prosedur Step Cards
-      gsap.from(".step-card", {
-        scrollTrigger: {
-          trigger: "#prosedur",
-          start: "top 82%",
-          toggleActions: "play none none none",
-        },
-        opacity: 0,
-        y: 25,
-        stagger: 0.12,
-        duration: 0.65,
-        ease: "power2.out",
-      });
-
-      // Section 3: Sekretariat Box
-      gsap.from(".secretariat-box", {
-        scrollTrigger: {
-          trigger: "#sekretariat",
-          start: "top 85%",
-          toggleActions: "play none none none",
-        },
-        opacity: 0,
-        scale: 0.97,
-        y: 25,
-        duration: 0.75,
-        ease: "power2.out",
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      gsap.from(".hero-copy > *", { opacity: 0, y: 18, duration: 0.7, ease: "power3.out", stagger: 0.08, delay: 0.1 });
+      gsap.utils.toArray(".reveal").forEach((el) => {
+        gsap.from(el.children, {
+          scrollTrigger: { trigger: el, start: "top 85%", once: true },
+          opacity: 0,
+          y: 22,
+          duration: 0.6,
+          ease: "power2.out",
+          stagger: 0.08,
+        });
       });
     },
-    { scope: containerRef }
+    { scope: pageRef }
   );
 
-  // Subtle 3D perspective mouse tracking on preview card
-  const handleMouseMove = (e) => {
-    if (!cardRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left - rect.width / 2;
-    const y = e.clientY - rect.top - rect.height / 2;
-
-    gsap.to(cardRef.current, {
-      rotateY: x * 0.03,
-      rotateX: -y * 0.03,
-      transformPerspective: 900,
-      duration: 0.35,
-      ease: "power1.out",
-    });
-  };
-
-  const handleMouseLeave = () => {
-    if (!cardRef.current) return;
-    gsap.to(cardRef.current, {
-      rotateY: 0,
-      rotateX: 0,
-      duration: 0.5,
-      ease: "power2.out",
-    });
-  };
+  const ThemeIcon = isDarkMode ? Moon : Sun;
 
   return (
     <div
-      ref={containerRef}
-      className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 transition-colors selection:bg-[#0284c7] selection:text-white"
+      ref={pageRef}
+      className="min-h-dvh bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 selection:bg-[#0284c7] selection:text-white"
     >
-      {/* Navigation Header */}
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          {/* Logo & Brand */}
-          <Link to="/" className="flex items-center gap-3 group">
+      <header className="sticky top-0 z-40 bg-[#082f49] text-white border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <Link to="/" className={`flex items-center gap-3 min-h-[44px] rounded-xl ${focusRing}`}>
             <BrandMark className="w-10 h-10 rounded-xl" />
-            <div>
-              <span className="font-bold text-slate-900 dark:text-slate-100 text-base leading-tight block tracking-wide">
-                SIPENA KPI
-              </span>
-              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block tracking-tight">
-                Inventarisasi Penalaran & Keilmuan
-              </span>
-            </div>
+            <span className="leading-tight">
+              <span className="block font-bold tracking-wide">SIPENA KPI</span>
+              <span className="hidden sm:block text-[11px] text-sky-200/90">UKM KPI Universitas Hasanuddin</span>
+            </span>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
-            <a href="#layanan" className="hover:text-[#0284c7] dark:hover:text-[#38bdf8] transition-colors">
-              Peminjaman Barang
-            </a>
-            <a href="#arsip" className="hover:text-[#0284c7] dark:hover:text-[#38bdf8] transition-colors">
-              Repositori Arsip
-            </a>
-            <a href="#prosedur" className="hover:text-[#0284c7] dark:hover:text-[#38bdf8] transition-colors">
-              Alur Prosedur
-            </a>
-            <a href="#sekretariat" className="hover:text-[#0284c7] dark:hover:text-[#38bdf8] transition-colors">
-              Sekretariat & Kontak
-            </a>
+          <nav aria-label="Bagian halaman" className="hidden md:flex items-center gap-1 text-sm text-sky-100/90">
+            {NAV.map((n) => (
+              <a key={n.href} href={n.href} className={`px-3 min-h-[44px] inline-flex items-center rounded-lg hover:text-white hover:bg-white/10 transition-colors ${focusRing}`}>
+                {n.label}
+              </a>
+            ))}
           </nav>
 
-          {/* Action Buttons & Theme Toggle */}
-          <div className="hidden sm:flex items-center gap-3">
+          <div className="flex items-center gap-1 sm:gap-2">
             <button
+              type="button"
               onClick={toggleTheme}
               aria-label={`Ganti ke tema ${isDarkMode ? "terang" : "gelap"}`}
-              className="cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+              className={`cursor-pointer min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-sky-100 hover:bg-white/10 transition-colors ${focusRing}`}
             >
-              {isDarkMode ? <Moon className="w-5 h-5 text-sky-400" /> : <Sun className="w-5 h-5 text-amber-500" />}
+              <ThemeIcon className="w-5 h-5" aria-hidden="true" />
             </button>
-
             {user ? (
               <Link
                 to={dashboardPath}
-                className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold bg-[#0284c7] text-white hover:bg-[#0369a1] transition-all hover:shadow-md hover:shadow-[#0284c7]/20 shadow-xs"
+                className={`hidden sm:inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl text-sm font-semibold bg-white text-[#082f49] hover:bg-sky-50 transition-colors ${focusRing}`}
               >
-                <span>Buka Dashboard</span>
-                <ArrowRight className="w-4 h-4" />
+                Buka dashboard
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             ) : (
-              <div className="flex items-center gap-2">
-                <Link
-                  to="/login"
-                  className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                >
+              <div className="hidden sm:flex items-center gap-1">
+                <Link to="/login" className={`px-4 min-h-[44px] inline-flex items-center rounded-xl text-sm font-medium text-sky-100 hover:text-white hover:bg-white/10 transition-colors ${focusRing}`}>
                   Masuk
                 </Link>
-                <Link
-                  to="/register"
-                  className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-xl text-sm font-semibold bg-[#0284c7] text-white hover:bg-[#0369a1] transition-all hover:shadow-md hover:shadow-[#0284c7]/20 shadow-xs"
-                >
-                  Daftar Anggota
+                <Link to="/register" className={`px-4 min-h-[44px] inline-flex items-center rounded-xl text-sm font-semibold bg-white text-[#082f49] hover:bg-sky-50 transition-colors ${focusRing}`}>
+                  Daftar
                 </Link>
               </div>
             )}
-          </div>
-
-          {/* Mobile Menu Button */}
-          <div className="flex sm:hidden items-center gap-1">
             <button
-              onClick={toggleTheme}
-              aria-label={`Ganti ke tema ${isDarkMode ? "terang" : "gelap"}`}
-              className="cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-600 dark:text-slate-400"
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-expanded={menuOpen}
+              aria-controls="landing-menu"
+              aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+              className={`md:hidden cursor-pointer min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-white hover:bg-white/10 ${focusRing}`}
             >
-              {isDarkMode ? <Moon className="w-5 h-5 text-sky-400" /> : <Sun className="w-5 h-5 text-amber-500" />}
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label="Buka menu navigasi"
-              className="cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-700 dark:text-slate-200"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {menuOpen ? <X className="w-6 h-6" aria-hidden="true" /> : <Menu className="w-6 h-6" aria-hidden="true" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Dropdown Menu */}
-        {mobileMenuOpen && (
-          <div className="sm:hidden border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-4 space-y-3">
-            <a
-              href="#layanan"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 text-sm font-medium text-slate-700 dark:text-slate-200"
-            >
-              Peminjaman Barang
-            </a>
-            <a
-              href="#arsip"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 text-sm font-medium text-slate-700 dark:text-slate-200"
-            >
-              Repositori Arsip
-            </a>
-            <a
-              href="#prosedur"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 text-sm font-medium text-slate-700 dark:text-slate-200"
-            >
-              Alur Prosedur
-            </a>
-            <a
-              href="#sekretariat"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block py-2 text-sm font-medium text-slate-700 dark:text-slate-200"
-            >
-              Sekretariat & Kontak
-            </a>
-
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-2">
-              {user ? (
-                <Link
-                  to={dashboardPath}
-                  className="w-full py-2.5 min-h-[44px] inline-flex items-center justify-center rounded-xl text-sm font-semibold bg-[#0284c7] text-white"
+        {menuOpen && (
+          <div id="landing-menu" className="md:hidden border-t border-white/10 px-4 pb-4 pt-2">
+            <nav aria-label="Bagian halaman" className="flex flex-col">
+              {NAV.map((n) => (
+                <a
+                  key={n.href}
+                  href={n.href}
+                  onClick={() => setMenuOpen(false)}
+                  className={`min-h-[44px] flex items-center px-2 rounded-lg text-[15px] text-sky-50 hover:bg-white/10 ${focusRing}`}
                 >
-                  Buka Dashboard
+                  {n.label}
+                </a>
+              ))}
+            </nav>
+            <div className="sm:hidden mt-3 pt-3 border-t border-white/10 grid grid-cols-2 gap-2">
+              {user ? (
+                <Link to={dashboardPath} className={`col-span-2 min-h-[48px] inline-flex items-center justify-center rounded-xl text-sm font-semibold bg-white text-[#082f49] ${focusRing}`}>
+                  Buka dashboard
                 </Link>
               ) : (
                 <>
-                  <Link
-                    to="/login"
-                    className="w-full py-2.5 min-h-[44px] inline-flex items-center justify-center rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-                  >
-                    Masuk Portal
+                  <Link to="/login" className={`min-h-[48px] inline-flex items-center justify-center rounded-xl text-sm font-medium border border-white/25 text-white ${focusRing}`}>
+                    Masuk
                   </Link>
-                  <Link
-                    to="/register"
-                    className="w-full py-2.5 min-h-[44px] inline-flex items-center justify-center rounded-xl text-sm font-semibold bg-[#0284c7] text-white"
-                  >
-                    Daftar Anggota Baru
+                  <Link to="/register" className={`min-h-[48px] inline-flex items-center justify-center rounded-xl text-sm font-semibold bg-white text-[#082f49] ${focusRing}`}>
+                    Daftar
                   </Link>
                 </>
               )}
@@ -328,470 +198,243 @@ export default function LandingPage() {
         )}
       </header>
 
-      {/* Hero Section */}
-      <section className="relative pt-12 pb-16 sm:pt-20 sm:pb-24 overflow-hidden border-b border-slate-200/80 dark:border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* Left Column: Headline & Purpose */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="hero-badge inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-sky-100/80 dark:bg-sky-950/70 text-[#0284c7] dark:text-[#38bdf8] border border-sky-200 dark:border-sky-800/60">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#0284c7] dark:text-[#38bdf8]" />
-                Portal Resmi Pengelolaan Sarana & Dokumen UKM KPI
-              </div>
+      <main>
+        {/* Hero: the same logo-derived 3D scene as the login page, so both doors look like one building. */}
+        <section
+          aria-labelledby="hero-title"
+          className="relative isolate overflow-hidden bg-[#082f49] bg-[radial-gradient(110%_90%_at_75%_30%,#0c4a6e_0%,#082f49_55%,#061f33_100%)] text-white"
+        >
+          <AuthScene className="absolute inset-0 -z-10 lg:left-[42%]" />
+          {/* Phones: the scene sits behind the copy, so darken where the text is. */}
+          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#061f33] from-40% via-[#061f33]/55 via-65% to-transparent lg:bg-gradient-to-r lg:from-[#061f33] lg:from-0% lg:via-[#061f33]/60 lg:via-50% lg:to-transparent" />
 
-              <h1 className="hero-title text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 leading-[1.15]">
-                Peminjaman Sarana Kegiatan & Tata Kelola Arsip Ilmiah Terpadu.
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-52 pb-14 sm:pt-64 sm:pb-20 lg:py-28 xl:py-32 lg:min-h-[calc(100dvh-4rem)] lg:flex lg:items-center">
+            <div className="hero-copy max-w-xl">
+              <p className="text-sm font-medium text-sky-300">Sistem Inventarisasi Penalaran dan Keilmuan</p>
+              <h1 id="hero-title" className="mt-3 text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.4rem] font-bold tracking-tight text-balance">
+                Pinjam alat dan buka arsip KPI dari satu akun.
               </h1>
-
-              <p className="hero-desc text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-                Ajukan permohonan peminjaman inventaris organisasi dengan opsi per jam atau harian, serta akses repositori dokumen, modul pelatihan, dan laporan pertanggungjawaban dalam sistem terproteksi.
+              <p className="mt-5 text-base sm:text-lg text-sky-100/90 leading-relaxed">
+                SIPENA mencatat siapa meminjam apa, sampai kapan, dan siapa yang boleh membuka arsip karya ilmiah UKM KPI Universitas Hasanuddin.
               </p>
-
-              {/* Action Buttons */}
-              <div className="hero-actions flex flex-wrap items-center gap-3 pt-2">
+              <div className="mt-8 flex flex-col sm:flex-row gap-3">
                 {user ? (
                   <Link
                     to={dashboardPath}
-                    className="px-6 py-3.5 min-h-[44px] rounded-xl font-semibold bg-[#0284c7] text-white hover:bg-[#0369a1] transition-all flex items-center gap-2 shadow-sm shadow-[#0284c7]/30 text-sm sm:text-base hover:scale-[1.02] active:scale-[0.98]"
+                    className={`inline-flex items-center justify-center gap-2 px-6 min-h-[52px] rounded-xl font-semibold bg-white text-[#082f49] hover:bg-sky-50 transition-colors ${focusRing}`}
                   >
-                    Buka Dashboard Saya
-                    <ArrowRight className="w-4 h-4" />
+                    Buka dashboard
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </Link>
                 ) : (
                   <>
                     <Link
                       to="/login"
-                      className="px-6 py-3.5 min-h-[44px] rounded-xl font-semibold bg-[#0284c7] text-white hover:bg-[#0369a1] transition-all flex items-center gap-2 shadow-sm shadow-[#0284c7]/30 text-sm sm:text-base hover:scale-[1.02] active:scale-[0.98]"
+                      className={`inline-flex items-center justify-center gap-2 px-6 min-h-[52px] rounded-xl font-semibold bg-white text-[#082f49] hover:bg-sky-50 transition-colors ${focusRing}`}
                     >
-                      Masuk ke Sistem
-                      <ArrowRight className="w-4 h-4" />
+                      Masuk
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </Link>
                     <Link
                       to="/register"
-                      className="px-5 py-3.5 min-h-[44px] rounded-xl font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-sm sm:text-base"
+                      className={`inline-flex items-center justify-center px-6 min-h-[52px] rounded-xl font-semibold border border-white/30 text-white hover:bg-white/10 transition-colors ${focusRing}`}
                     >
-                      Registrasi Anggota (NRA)
+                      Daftar sebagai anggota
                     </Link>
                   </>
                 )}
-                <a
-                  href="#prosedur"
-                  className="px-4 py-3 min-h-[44px] inline-flex items-center text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
-                >
-                  Pelajari Prosedur
-                </a>
               </div>
+              {!user && (
+                <p className="mt-4 text-sm text-sky-200/80">Akun baru aktif setelah KTA dan NRA diverifikasi pengurus.</p>
+              )}
+            </div>
+          </div>
+        </section>
 
-              {/* Key System Specs */}
-              <div className="hero-specs grid grid-cols-3 gap-3 pt-4 border-t border-slate-200 dark:border-slate-800/80">
-                <div className="hero-spec-item">
-                  <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
-                    Opsi Per Jam & Hari
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Fleksibel untuk durasi kegiatan
-                  </div>
-                </div>
-                <div className="hero-spec-item">
-                  <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
-                    Folder Drive Terproteksi
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Izin akses bertingkat & terdata
-                  </div>
-                </div>
-                <div className="hero-spec-item">
-                  <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
-                    Validasi KTA & NRA
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Khusus anggota terverifikasi
-                  </div>
-                </div>
-              </div>
+        {/* Services: two real halves of the product, side by side, not feature cards. */}
+        <section id="layanan" aria-labelledby="layanan-title" className="scroll-mt-16 py-16 sm:py-24">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl">
+              <h2 id="layanan-title" className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                Dua layanan, satu akun anggota
+              </h2>
+              <p className="mt-3 text-[15px] sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+                Setiap permohonan, persetujuan, dan masa pinjam tercatat, jadi pengurus dan peminjam melihat data yang sama.
+              </p>
             </div>
 
-            {/* Right Column: Interactive UI Showcase Preview with GSAP 3D Tilt */}
-            <div
-              className="lg:col-span-5"
-              onMouseMove={handleMouseMove}
-              onMouseLeave={handleMouseLeave}
-            >
-              <div
-                ref={cardRef}
-                style={{ transformStyle: "preserve-3d" }}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden will-change-transform transition-shadow duration-300 hover:shadow-2xl hover:shadow-[#0284c7]/10"
-              >
-                {/* Mock Browser Header */}
-                <div className="bg-slate-100 dark:bg-slate-800/80 px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-full bg-slate-300 dark:bg-slate-600" />
-                    <span className="w-3 h-3 rounded-full bg-slate-300 dark:bg-slate-600" />
-                    <span className="w-3 h-3 rounded-full bg-slate-300 dark:bg-slate-600" />
-                  </div>
-                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-3 py-1 rounded-md border border-slate-200 dark:border-slate-700">
-                    sipena.ukm-kpi.ac.id
-                  </div>
-                  <div className="w-6" />
-                </div>
-
-                {/* Mock Content Showcase */}
-                <div className="p-5 space-y-4">
-                  {/* Sample Item Card */}
-                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-3">
+            <div className="reveal mt-10 sm:mt-14 grid gap-10 lg:gap-0 lg:grid-cols-2 lg:divide-x divide-slate-200 dark:divide-slate-800">
+              {SERVICES.map((s, i) => {
+                const Icon = s.icon;
+                return (
+                  <article id={s.id} key={s.id} className={`scroll-mt-20 ${i === 0 ? "lg:pr-12" : "lg:pl-12"}`}>
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-sky-100 dark:bg-sky-950/50 text-[#0284c7] flex items-center justify-center shrink-0">
-                        <Package className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          Proyektor Epson EB-X400
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          Durasi: 4 Jam (13:00 - 17:00)
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 shrink-0">
-                      Disetujui
-                    </span>
-                  </div>
-
-                  {/* Sample Archive Card */}
-                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-amber-100 dark:bg-amber-950/50 text-amber-600 flex items-center justify-center shrink-0">
-                        <Archive className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          Modul Karya Tulis Ilmiah 2026.pdf
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          Izin Akses: Berlaku hingga 20 Nov 2026
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-100 dark:bg-sky-950/60 text-[#0284c7] dark:text-[#38bdf8] shrink-0 flex items-center gap-1">
-                      <FileText className="w-3 h-3" /> Buka
-                    </span>
-                  </div>
-
-                  {/* Sample Member Profile Snippet */}
-                  <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2">
-                      <IdCard className="w-4 h-4 text-[#0284c7]" />
-                      <span className="text-slate-600 dark:text-slate-400">Identitas Anggota:</span>
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        NRA 2024.KPI.088
+                      <span className="w-11 h-11 rounded-xl bg-[#082f49] text-sky-200 inline-flex items-center justify-center">
+                        <Icon className="w-5 h-5" aria-hidden="true" />
+                      </span>
+                      <span className="font-mono text-[11px] font-bold px-1.5 py-1 leading-none rounded-[3px] border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300">
+                        {s.code}
                       </span>
                     </div>
-                    <span className="text-slate-400">Status Aktif</span>
+                    <h3 className="mt-5 text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-50">{s.title}</h3>
+                    <p className="mt-2 text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed">{s.lead}</p>
+                    <dl className="mt-6 border-t border-slate-200 dark:border-slate-800">
+                      {s.points.map(([term, desc]) => (
+                        <div key={term} className="py-4 border-b border-slate-200 dark:border-slate-800 sm:grid sm:grid-cols-[11rem_1fr] sm:gap-6">
+                          <dt className="text-sm font-semibold text-slate-900 dark:text-slate-100">{term}</dt>
+                          <dd className="mt-1 sm:mt-0 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{desc}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <Link
+                      to={s.to}
+                      className={`mt-5 inline-flex items-center gap-2 min-h-[44px] rounded-lg text-sm font-semibold text-[#0369a1] dark:text-sky-300 hover:text-[#082f49] dark:hover:text-sky-200 group ${focusRingLight}`}
+                    >
+                      {s.cta}
+                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Flow: five real steps, drawn as a track because they happen in order. */}
+        <section id="alur" aria-labelledby="alur-title" className="scroll-mt-16 py-16 sm:py-24 bg-white dark:bg-slate-900/60 border-y border-slate-200 dark:border-slate-800">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 id="alur-title" className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+              Dari daftar sampai alat di tangan
+            </h2>
+            <p className="mt-3 max-w-2xl text-[15px] sm:text-base text-slate-600 dark:text-slate-400">
+              Berlaku untuk semua anggota UKM KPI. Langkah 1 dan 2 cukup sekali.
+            </p>
+
+            <ol className="reveal mt-10 sm:mt-14 grid gap-0 lg:grid-cols-5 lg:gap-6">
+              {STEPS.map(([title, desc], i) => (
+                <li key={title} className="relative flex gap-4 lg:block pb-8 lg:pb-0 last:pb-0">
+                  {/* connector: vertical on phones, horizontal on desktop */}
+                  {i < STEPS.length - 1 && (
+                    <span aria-hidden="true" className="absolute left-[19px] top-10 bottom-0 w-px bg-slate-200 dark:bg-slate-700 lg:left-12 lg:right-[-1.5rem] lg:top-5 lg:bottom-auto lg:w-auto lg:h-px" />
+                  )}
+                  <span className={`relative z-10 shrink-0 w-10 h-10 rounded-xl inline-flex items-center justify-center font-mono text-sm font-bold ${i < 2 ? "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 ring-1 ring-slate-300 dark:ring-slate-600" : "bg-[#082f49] text-white"}`}>
+                    {i + 1}
+                  </span>
+                  <div className="lg:mt-5 pt-1.5 lg:pt-0">
+                    <h3 className="font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
+                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{desc}</p>
                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Section 1: Dua Pilar Utama Layanan */}
-      <section id="layanan" className="py-16 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-12">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#0284c7] dark:text-[#38bdf8] mb-2">
-            Layanan Terpadu Organisasi
-          </h2>
-          <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100">
-            Dua Fasilitas Utama untuk Kelancaran Aktivitas UKM
-          </h3>
-          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2">
-            Dirancang secara terstruktur untuk memudahkan koordinasi inventaris sarana dan dokumentasi administratif.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {/* Pilar 1: Peminjaman Inventaris */}
-          <div className="pillar-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-xs flex flex-col justify-between">
-            <div className="space-y-4">
-              <div className="w-12 h-12 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-[#0284c7] dark:text-[#38bdf8] flex items-center justify-center">
-                <Package className="w-6 h-6" />
-              </div>
-              <h4 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-                Peminjaman Sarana & Alat Kegiatan
-              </h4>
-              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Peminjaman proyektor, pointer, kabel roll, papan tulis, serta sarana penunjang riset dan forum diskusi.
-              </p>
-
-              <div className="space-y-2.5 pt-2">
-                <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Opsi Jam dan Hari:</strong> Pinjam singkat untuk presentasi (1 sampai 12 jam) atau pinjam harian untuk kegiatan seminar.</span>
-                </div>
-                <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Sistem Keranjang:</strong> Masukkan beberapa peralatan sekaligus dalam satu pengajuan izin peminjaman.</span>
-                </div>
-                <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Monitoring Status:</strong> Pantau persetujuan pengurus dan tanggal jatuh tempo pengembalian.</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-6 mt-6 border-t border-slate-100 dark:border-slate-800">
-              <Link
-                to="/items"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-[#0284c7] dark:text-[#38bdf8] hover:text-[#0369a1] group"
-              >
-                Lihat Katalog Barang
-                <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Pilar 2: Repositori Arsip Dokumen */}
-          <div id="arsip" className="pillar-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-xs flex flex-col justify-between">
-            <div className="space-y-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                <Archive className="w-6 h-6" />
-              </div>
-              <h4 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-                Repositori Arsip & Dokumen Organisasi
-              </h4>
-              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Penyimpanan dan perizinan dokumen berbasis Google Drive resmi organisasi untuk menunjang akuntabilitas keilmuan.
-              </p>
-
-              <div className="space-y-2.5 pt-2">
-                <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Izin Akses Berjenjang:</strong> Pengurus memverifikasi permohonan akses berkas sesuai kebutuhan kepengurusan.</span>
-                </div>
-                <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Pratinjau Langsung di Portal:</strong> Baca berkas PDF dan telusuri folder Google Drive tanpa keluar dari aplikasi.</span>
-                </div>
-                <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Masa Berlaku Izin:</strong> Proteksi dokumen dengan durasi kedaluwarsa otomatis (1 hari hingga permanen).</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-6 mt-6 border-t border-slate-100 dark:border-slate-800">
-              <Link
-                to="/archives"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-amber-600 dark:text-amber-400 hover:text-amber-700 group"
-              >
-                Jelajahi Repositori Dokumen
-                <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Section 2: Alur Prosedur Kerja */}
-      <section id="prosedur" className="py-16 sm:py-20 bg-slate-100/70 dark:bg-slate-900/40 border-y border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[#0284c7] dark:text-[#38bdf8] mb-2">
-              Tata Cara Penggunaan
-            </h2>
-            <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100">
-              Alur Pengajuan dalam 4 Langkah Sederhana
-            </h3>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">
-              Prosedur operasional baku bagi seluruh anggota UKM Keilmuan dan Penalaran Ilmiah.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Step 1 */}
-            <div className="step-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs relative">
-              <div className="w-9 h-9 rounded-xl bg-[#0284c7] text-white font-bold flex items-center justify-center text-sm mb-4">
-                1
-              </div>
-              <h4 className="font-semibold text-slate-900 dark:text-slate-100 text-base mb-1.5">
-                Daftar & Verifikasi
-              </h4>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Buat akun dengan menyertakan Nomor Registrasi Anggota (NRA) dan foto KTA aktif untuk diverifikasi oleh pengurus.
-              </p>
-            </div>
-
-            {/* Step 2 */}
-            <div className="step-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs relative">
-              <div className="w-9 h-9 rounded-xl bg-[#0284c7] text-white font-bold flex items-center justify-center text-sm mb-4">
-                2
-              </div>
-              <h4 className="font-semibold text-slate-900 dark:text-slate-100 text-base mb-1.5">
-                Pilih Sarana / Berkas
-              </h4>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Tentukan barang yang dibutuhkan beserta durasi (jam atau hari), atau ajukan permohonan akses berkas arsip.
-              </p>
-            </div>
-
-            {/* Step 3 */}
-            <div className="step-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs relative">
-              <div className="w-9 h-9 rounded-xl bg-[#0284c7] text-white font-bold flex items-center justify-center text-sm mb-4">
-                3
-              </div>
-              <h4 className="font-semibold text-slate-900 dark:text-slate-100 text-base mb-1.5">
-                Persetujuan Pengurus
-              </h4>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Sekretariat memeriksa ketersediaan dan kesesuaian jadwal kegiatan sebelum menyetujui permohonan.
-              </p>
-            </div>
-
-            {/* Step 4 */}
-            <div className="step-card bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs relative">
-              <div className="w-9 h-9 rounded-xl bg-[#0284c7] text-white font-bold flex items-center justify-center text-sm mb-4">
-                4
-              </div>
-              <h4 className="font-semibold text-slate-900 dark:text-slate-100 text-base mb-1.5">
-                Pengambilan & Akses
-              </h4>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Ambil peralatan di sekretariat sesuai jadwal, atau buka dokumen arsip digital langsung dari portal.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Identitas: arti nama SIPENA KPI */}
-      <section id="tentang" aria-labelledby="tentang-title" className="py-16 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          <div className="lg:col-span-5">
-            <div className="bg-white rounded-3xl border border-slate-200 dark:border-slate-700 p-6 sm:p-10 max-w-sm mx-auto lg:max-w-none">
-              <img
-                src="/logo-sipena.png"
-                alt="Logo SIPENA KPI: buku terbuka dengan pena bergaris sirkuit, di atas tulisan SIPENA KPI, Sistem Inventarisasi Penalaran dan Keilmuan"
-                className="w-full h-auto"
-                loading="lazy"
-              />
-            </div>
-          </div>
-          <div className="lg:col-span-7 space-y-5">
-            <h2 id="tentang-title" className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Arti nama SIPENA KPI
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-              Sistem Inventarisasi Penalaran dan Keilmuan KPI. Setiap bagian namanya membawa arti.
-            </p>
-            <dl className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
-              {[
-                { code: "S", term: "Sistem", desc: "Platform untuk mengelola dan mempermudah proses pendataan inventaris." },
-                { code: "I", term: "Inventarisasi", desc: "Fungsi utamanya: mencatat, mendata, dan mengelola inventaris secara terstruktur." },
-                { code: "PENA", term: "Pena", desc: "Simbol identitas UKM KPI yang lekat dengan keilmuan, kepenulisan, dan penalaran ilmiah. Pena mewakili proses menuangkan gagasan, mengembangkan pemikiran kritis, dan menghasilkan karya ilmiah." },
-                { code: "KPI", term: "KPI", desc: "Identitas lembaga: Unit Kegiatan Mahasiswa Keilmuan dan Penalaran Ilmiah Universitas Hasanuddin." },
-              ].map((row) => (
-                <div key={row.code} className="py-4 grid grid-cols-[4.5rem_1fr] sm:grid-cols-[5.5rem_1fr] gap-4 items-start">
-                  <dt className="font-mono text-sm font-bold text-[#082f49] dark:text-sky-200 border border-slate-300 dark:border-slate-600 rounded-[3px] px-2 py-1 text-center bg-white dark:bg-slate-900">
-                    {row.code}
-                  </dt>
-                  <dd>
-                    <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{row.term}</span>
-                    <span className="block text-sm text-slate-600 dark:text-slate-400 leading-relaxed mt-0.5">{row.desc}</span>
-                  </dd>
-                </div>
+                </li>
               ))}
-            </dl>
+            </ol>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Section 3: Sekretariat & Informasi Kontak */}
-      <section id="sekretariat" className="py-16 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="secretariat-box bg-gradient-to-br from-white to-sky-50/50 dark:from-slate-900 dark:to-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-xs">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sky-100 dark:bg-sky-950/70 text-[#0284c7] dark:text-[#38bdf8]">
-                <MapPin className="w-3.5 h-3.5" />
-                Pusat Operasional
+        {/* Name meaning */}
+        <section id="tentang" aria-labelledby="tentang-title" className="scroll-mt-16 py-16 sm:py-24">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+            <div className="lg:col-span-5">
+              <div className="bg-white rounded-3xl border border-slate-200 dark:border-slate-700 p-8 sm:p-10 max-w-sm mx-auto lg:max-w-none">
+                <img
+                  src="/logo-sipena.png"
+                  alt="Logo SIPENA KPI: buku terbuka dengan pena bergaris sirkuit, di atas tulisan SIPENA KPI, Sistem Inventarisasi Penalaran dan Keilmuan"
+                  className="w-full h-auto"
+                  loading="lazy"
+                />
               </div>
-              <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100">
-                Sekretariat UKM Keilmuan & Penalaran Ilmiah
-              </h3>
-              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-                Pengambilan fisik barang inventaris dan konfirmasi mendesak dapat dilayani langsung di ruang sekretariat pada jam operasional piket pengurus.
+            </div>
+            <div className="lg:col-span-7">
+              <h2 id="tentang-title" className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                Arti nama SIPENA KPI
+              </h2>
+              <p className="mt-3 text-[15px] sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+                Sistem Inventarisasi Penalaran dan Keilmuan KPI. Setiap bagian namanya membawa arti.
               </p>
+              <dl className="reveal mt-6 divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
+                {NAME_PARTS.map((row) => (
+                  <div key={row.code} className="py-4 grid grid-cols-[4.5rem_1fr] sm:grid-cols-[5.5rem_1fr] gap-4 items-start">
+                    <dt className="font-mono text-sm font-bold text-[#082f49] dark:text-sky-200 border border-slate-300 dark:border-slate-600 rounded-[3px] px-2 py-1 text-center bg-white dark:bg-slate-900">
+                      {row.code}
+                    </dt>
+                    <dd>
+                      <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{row.term}</span>
+                      <span className="block text-sm text-slate-600 dark:text-slate-400 leading-relaxed mt-0.5">{row.desc}</span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+        </section>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div className="p-4 rounded-xl bg-white dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-                    <Calendar className="w-3.5 h-3.5 text-[#0284c7]" /> Jam Layanan Piket
+        {/* Secretariat + closing call, on navy to bookend the hero. */}
+        <section id="sekretariat" aria-labelledby="sekretariat-title" className="scroll-mt-16 pb-16 sm:pb-24">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="reveal rounded-3xl bg-[#082f49] text-white p-6 sm:p-10 lg:p-12 grid gap-10 lg:grid-cols-[1.3fr_1fr] lg:items-end">
+              <div>
+                <h2 id="sekretariat-title" className="text-2xl sm:text-3xl font-bold tracking-tight">
+                  Sekretariat UKM KPI
+                </h2>
+                <p className="mt-3 text-[15px] sm:text-base text-sky-100/85 leading-relaxed max-w-xl">
+                  Alat yang sudah disetujui diambil dan dikembalikan di sekretariat, dilayani pengurus yang sedang piket.
+                </p>
+                <dl className="mt-8 grid gap-6 sm:grid-cols-2">
+                  <div className="flex gap-3">
+                    <Clock className="w-5 h-5 mt-0.5 shrink-0 text-sky-300" aria-hidden="true" />
+                    <div>
+                      <dt className="text-sm text-sky-200/80">Jam piket</dt>
+                      <dd className="mt-0.5 font-semibold">Senin sampai Jumat, 09.00 sampai 17.00 WITA</dd>
+                      <dd className="mt-0.5 text-sm text-sky-200/80">Tutup pada hari libur nasional</dd>
+                    </div>
                   </div>
-                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    Senin - Jumat, 09:00 - 17:00 WITA
+                  <div className="flex gap-3">
+                    <MapPin className="w-5 h-5 mt-0.5 shrink-0 text-sky-300" aria-hidden="true" />
+                    <div>
+                      <dt className="text-sm text-sky-200/80">Lokasi</dt>
+                      <dd className="mt-0.5 font-semibold">Gedung PKM, lantai 2</dd>
+                      <dd className="mt-0.5 text-sm text-sky-200/80">Ruang Sekretariat UKM KPI</dd>
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    Khusus hari libur nasional layanan ditutup
-                  </div>
-                </div>
+                </dl>
+              </div>
 
-                <div className="p-4 rounded-xl bg-white dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 space-y-1">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-                    <MapPin className="w-3.5 h-3.5 text-amber-500" /> Lokasi Ruang
-                  </div>
-                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    Gedung PKM / UKM Lantai 2
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    Ruang Sekretariat UKM KPI Kampus
-                  </div>
+              <div className="lg:border-l lg:border-white/15 lg:pl-10">
+                <p className="font-semibold">{user ? "Lanjutkan di dashboard." : "Sudah anggota KPI?"}</p>
+                <p className="mt-1 text-sm text-sky-100/80">
+                  {user ? "Cek stok alat dan status permohonan Anda." : "Masuk untuk cek stok alat, atau daftar dulu kalau belum punya akun."}
+                </p>
+                <div className="mt-5 flex flex-col gap-2.5">
+                  <Link
+                    to={user ? dashboardPath : "/login"}
+                    className={`inline-flex items-center justify-center gap-2 min-h-[48px] rounded-xl text-sm font-semibold bg-white text-[#082f49] hover:bg-sky-50 transition-colors ${focusRing}`}
+                  >
+                    {user ? "Buka dashboard" : "Masuk"}
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </Link>
+                  {!user && (
+                    <Link
+                      to="/register"
+                      className={`inline-flex items-center justify-center min-h-[48px] rounded-xl text-sm font-medium border border-white/25 text-white hover:bg-white/10 transition-colors ${focusRing}`}
+                    >
+                      Daftar sebagai anggota
+                    </Link>
+                  )}
                 </div>
               </div>
             </div>
-
-            <div className="lg:col-span-5 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700/80 p-6 space-y-4">
-              <h4 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-                Siap Melakukan Peminjaman?
-              </h4>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Masuk ke akun Anda sekarang untuk memeriksa ketersediaan barang inventaris terkini atau mengakses berkas arsip kegiatan.
-              </p>
-
-              <div className="pt-2 flex flex-col gap-2.5">
-                <Link
-                  to="/login"
-                  className="w-full py-3 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold bg-[#0284c7] text-white hover:bg-[#0369a1] transition-colors shadow-xs"
-                >
-                  Masuk ke Akun Saya
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <Link
-                  to="/register"
-                  className="w-full py-3 min-h-[44px] inline-flex items-center justify-center rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-                >
-                  Belum punya akun? Daftar di sini
-                </Link>
-              </div>
-            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <BrandMark className="w-8 h-8 rounded-lg" />
-            <span className="font-bold text-slate-900 dark:text-slate-100 text-sm tracking-wide">
-              SIPENA KPI
-            </span>
-            <span className="text-xs text-slate-400">
-              v1.0.0
-            </span>
+            <span className="font-bold text-slate-900 dark:text-slate-100 text-sm tracking-wide">SIPENA KPI</span>
           </div>
-
-          <div className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-right">
-            Sistem Inventarisasi Penalaran dan Keilmuan, UKM KPI Universitas Hasanuddin.
-          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            UKM Keilmuan dan Penalaran Ilmiah, Universitas Hasanuddin.
+          </p>
         </div>
       </footer>
     </div>
