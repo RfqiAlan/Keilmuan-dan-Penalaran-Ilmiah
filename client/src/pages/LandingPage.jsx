@@ -8,6 +8,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import BrandMark from "../components/ui/BrandMark";
 import AuthScene from "../components/auth/AuthScene";
+import ScrollExpand from "../components/landing/ScrollExpand";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -84,7 +85,6 @@ export default function LandingPage() {
   useGSAP(
     () => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      gsap.from(".hero-copy > *", { opacity: 0, y: 18, duration: 0.7, ease: "power3.out", stagger: 0.08, delay: 0.1 });
       gsap.utils.toArray(".reveal").forEach((el) => {
         gsap.from(el.children, {
           scrollTrigger: { trigger: el, start: "top 85%", once: true },
@@ -151,6 +151,11 @@ export default function LandingPage() {
                 </Link>
               </div>
             )}
+            {!user && (
+              <Link to="/login" className={`sm:hidden px-3 min-h-[44px] inline-flex items-center rounded-xl text-sm font-semibold bg-white text-[#082f49] ${focusRing}`}>
+                Masuk
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
@@ -199,56 +204,65 @@ export default function LandingPage() {
       </header>
 
       <main>
-        {/* Hero: the same logo-derived 3D scene as the login page, so both doors look like one building. */}
-        <section
-          aria-labelledby="hero-title"
-          className="relative isolate overflow-hidden bg-[#082f49] bg-[radial-gradient(110%_90%_at_75%_30%,#0c4a6e_0%,#082f49_55%,#061f33_100%)] text-white"
-        >
-          <AuthScene className="absolute inset-0 -z-10 lg:left-[42%]" />
-          {/* Phones: the scene sits behind the copy, so darken where the text is. */}
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#061f33] from-40% via-[#061f33]/55 via-65% to-transparent lg:bg-gradient-to-r lg:from-[#061f33] lg:from-0% lg:via-[#061f33]/60 lg:via-50% lg:to-transparent" />
-
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-52 pb-14 sm:pt-64 sm:pb-20 lg:py-28 xl:py-32 lg:min-h-[calc(100dvh-4rem)] lg:flex lg:items-center">
-            <div className="hero-copy max-w-xl">
-              <p className="text-sm font-medium text-sky-300">Sistem Inventarisasi Penalaran dan Keilmuan</p>
-              <h1 id="hero-title" className="mt-3 text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.4rem] font-bold tracking-tight text-balance">
-                Pinjam alat dan buka arsip KPI dari satu akun.
-              </h1>
-              <p className="mt-5 text-base sm:text-lg text-sky-100/90 leading-relaxed">
-                SIPENA mencatat siapa meminjam apa, sampai kapan, dan siapa yang boleh membuka arsip karya ilmiah UKM KPI Universitas Hasanuddin.
-              </p>
-              <div className="mt-8 flex flex-col sm:flex-row gap-3">
-                {user ? (
-                  <Link
-                    to={dashboardPath}
-                    className={`inline-flex items-center justify-center gap-2 px-6 min-h-[52px] rounded-xl font-semibold bg-white text-[#082f49] hover:bg-sky-50 transition-colors ${focusRing}`}
-                  >
-                    Buka dashboard
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </Link>
-                ) : (
-                  <>
+        {/* Hero: the logo-derived 3D scene (same as login) in a frame that opens to full bleed on scroll. */}
+        <section aria-labelledby="hero-title" className="bg-slate-50 dark:bg-slate-950">
+          <ScrollExpand
+            title={
+              <span className="flex flex-col items-center gap-3">
+                <span>SIPENA KPI</span>
+                <span className="text-[max(0.22em,13px)] font-medium tracking-normal text-sky-200 leading-snug">Sistem Inventarisasi Penalaran dan Keilmuan</span>
+              </span>
+            }
+            hint="Gulir ke bawah"
+            media={
+              <div className="absolute inset-0 isolate bg-[#082f49] bg-[radial-gradient(110%_90%_at_75%_30%,#0c4a6e_0%,#082f49_55%,#061f33_100%)]">
+                <AuthScene className="absolute inset-0 -z-10 lg:left-[30%]" />
+              </div>
+            }
+          >
+            <div className="absolute inset-0 bg-gradient-to-t from-[#061f33] from-35% via-[#061f33]/60 via-60% to-transparent lg:bg-gradient-to-r lg:from-[#061f33] lg:from-0% lg:via-[#061f33]/60 lg:via-50% lg:to-transparent" />
+            <div className="relative h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-end lg:items-center pb-10 sm:pb-14 lg:pb-0 text-white">
+              <div className="max-w-xl">
+                <p className="text-sm font-medium text-sky-300">UKM KPI Universitas Hasanuddin</p>
+                <h1 id="hero-title" className="mt-3 text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.4rem] font-bold tracking-tight text-balance">
+                  Pinjam alat dan buka arsip KPI dari satu akun.
+                </h1>
+                <p className="mt-5 text-base sm:text-lg text-sky-100/90 leading-relaxed">
+                  SIPENA mencatat siapa meminjam apa, sampai kapan, dan siapa yang boleh membuka arsip karya ilmiah KPI.
+                </p>
+                <div className="mt-8 flex flex-col sm:flex-row gap-3">
+                  {user ? (
                     <Link
-                      to="/login"
+                      to={dashboardPath}
                       className={`inline-flex items-center justify-center gap-2 px-6 min-h-[52px] rounded-xl font-semibold bg-white text-[#082f49] hover:bg-sky-50 transition-colors ${focusRing}`}
                     >
-                      Masuk
+                      Buka dashboard
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </Link>
-                    <Link
-                      to="/register"
-                      className={`inline-flex items-center justify-center px-6 min-h-[52px] rounded-xl font-semibold border border-white/30 text-white hover:bg-white/10 transition-colors ${focusRing}`}
-                    >
-                      Daftar sebagai anggota
-                    </Link>
-                  </>
+                  ) : (
+                    <>
+                      <Link
+                        to="/login"
+                        className={`inline-flex items-center justify-center gap-2 px-6 min-h-[52px] rounded-xl font-semibold bg-white text-[#082f49] hover:bg-sky-50 transition-colors ${focusRing}`}
+                      >
+                        Masuk
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                      </Link>
+                      <Link
+                        to="/register"
+                        className={`inline-flex items-center justify-center px-6 min-h-[52px] rounded-xl font-semibold border border-white/30 text-white hover:bg-white/10 transition-colors ${focusRing}`}
+                      >
+                        Daftar sebagai anggota
+                      </Link>
+                    </>
+                  )}
+                </div>
+                {!user && (
+                  <p className="mt-4 text-sm text-sky-200/80">Akun baru aktif setelah KTA dan NRA diverifikasi pengurus.</p>
                 )}
               </div>
-              {!user && (
-                <p className="mt-4 text-sm text-sky-200/80">Akun baru aktif setelah KTA dan NRA diverifikasi pengurus.</p>
-              )}
             </div>
-          </div>
+          </ScrollExpand>
         </section>
 
         {/* Services: two real halves of the product, side by side, not feature cards. */}

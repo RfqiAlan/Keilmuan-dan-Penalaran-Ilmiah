@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Search, X, Share2, Folder as FolderGlyph, FileText } from "lucide-react";
 import api from "../../api/axios";
+import FolderPeek from "./FolderPeek";
 
 // Icons
 const FolderIcon = () => (
@@ -176,6 +177,22 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadI
     }
     return true;
   });
+
+  const folderItems = filteredItems.filter((i) => i.isFolder);
+  const fileItems = filteredItems.filter((i) => !i.isFolder);
+
+  // A slip picked from a folder peek: open that subfolder, or open the
+  // folder and then preview the file once it has loaded.
+  const handlePeekPick = (folder, child) => {
+    setSearchQuery("");
+    setTypeFilter("all");
+    if (child.isFolder) {
+      setBreadcrumbs((prev) => [...prev, { id: folder.id, name: folder.name }, { id: child.id, name: child.name }]);
+    } else {
+      pendingPreview.current = child;
+      setBreadcrumbs((prev) => [...prev, { id: folder.id, name: folder.name }]);
+    }
+  };
 
   // If previewing a file
   if (previewFile) {
@@ -367,70 +384,91 @@ export default function DriveFolderBrowser({ rootFolderId, rootFolderName, loadI
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {filteredItems.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-stretch rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-800/80
-                hover:border-[#0284c7]/40 transition-colors duration-150 overflow-hidden"
-            >
-            <button
-              onClick={() => item.isFolder ? handleOpenFolder(item) : handleOpenFile(item)}
-              className="flex-1 min-w-0 cursor-pointer flex items-center gap-3 p-3
-                hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors duration-150
-                text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0284c7]"
-            >
-              {/* Icon */}
-              <div className="flex-shrink-0">
-                {item.isFolder ? <FolderIcon /> : <FileIcon mimeType={item.mimeType} />}
-              </div>
-
-              {/* Info */}
-              <div className="flex-1 min-w-0">
-                <div className="text-sm text-slate-800 dark:text-slate-200 font-medium truncate group-hover:text-[#0284c7] transition-colors">
-                  {item.name}
+        <div className="space-y-4">
+          {folderItems.length > 0 && (
+            // Top padding leaves room for the slips that rise out of the first row.
+            <ul aria-label="Folder" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-6 pt-28 -mt-24 pointer-events-none [&>li]:pointer-events-auto">
+              {folderItems.map((item) => (
+                <li key={item.id}>
+                  <FolderPeek
+                    name={item.name}
+                    sublabel={item.isShortcut ? "Folder, pintasan" : "Folder"}
+                    loadPreview={() => loadItems(item.id, [...currentPath, item.id]).then((res) => res.data.items || [])}
+                    onOpen={() => handleOpenFolder(item)}
+                    onPick={(child) => handlePeekPick(item, child)}
+                    onShare={onShare ? () => onShare({ item, path: currentPath }) : undefined}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {fileItems.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {fileItems.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-stretch rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-800/80
+                  hover:border-[#0284c7]/40 transition-colors duration-150 overflow-hidden"
+              >
+              <button
+                onClick={() => item.isFolder ? handleOpenFolder(item) : handleOpenFile(item)}
+                className="flex-1 min-w-0 cursor-pointer flex items-center gap-3 p-3
+                  hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors duration-150
+                  text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0284c7]"
+              >
+                {/* Icon */}
+                <div className="flex-shrink-0">
+                  {item.isFolder ? <FolderIcon /> : <FileIcon mimeType={item.mimeType} />}
                 </div>
-                <div className="flex items-center gap-2 mt-0.5">
-                  {item.isFolder ? (
-                    <span className="text-[10px] text-slate-500 dark:text-slate-500 uppercase tracking-wider font-medium">
-                      Folder {item.isShortcut ? "• Pintasan" : ""}
-                    </span>
-                  ) : (
-                    <>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-500">{formatFileSize(item.size)}</span>
-                      <span className="text-[10px] text-slate-400" aria-hidden="true">•</span>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-500 truncate">
-                        {item.isShortcut ? "Pintasan • " : ""}{item.mimeType?.split("/").pop()?.split(".").pop()}
+  
+                {/* Info */}
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm text-slate-800 dark:text-slate-200 font-medium truncate group-hover:text-[#0284c7] transition-colors">
+                    {item.name}
+                  </div>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    {item.isFolder ? (
+                      <span className="text-[10px] text-slate-500 dark:text-slate-500 uppercase tracking-wider font-medium">
+                        Folder {item.isShortcut ? "• Pintasan" : ""}
                       </span>
-                    </>
+                    ) : (
+                      <>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-500">{formatFileSize(item.size)}</span>
+                        <span className="text-[10px] text-slate-400" aria-hidden="true">•</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-500 truncate">
+                          {item.isShortcut ? "Pintasan • " : ""}{item.mimeType?.split("/").pop()?.split(".").pop()}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+  
+                {/* Arrow */}
+                <div className="flex-shrink-0 opacity-70 sm:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
+                  {item.isFolder ? (
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="#0284c7" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  ) : (
+                    <span className="text-[10px] text-[#0284c7] dark:text-[#38bdf8] font-semibold">Preview</span>
                   )}
                 </div>
-              </div>
-
-              {/* Arrow */}
-              <div className="flex-shrink-0 opacity-70 sm:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
-                {item.isFolder ? (
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4L10 8L6 12" stroke="#0284c7" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                ) : (
-                  <span className="text-[10px] text-[#0284c7] dark:text-[#38bdf8] font-semibold">Preview</span>
-                )}
-              </div>
-            </button>
-            {onShare && (
-              <button
-                type="button"
-                onClick={() => onShare({ item, path: currentPath })}
-                aria-label={`Bagikan ${item.isFolder ? "folder" : "file"} ${item.name}`}
-                title={`Bagikan ${item.isFolder ? "folder" : "file"} ini`}
-                className="cursor-pointer shrink-0 w-11 flex items-center justify-center border-l border-slate-200 dark:border-slate-700/60
-                  text-slate-500 dark:text-slate-400 hover:text-[#0284c7] dark:hover:text-[#38bdf8] hover:bg-sky-50 dark:hover:bg-sky-950/40 active:bg-sky-100 dark:active:bg-sky-900/40
-                  transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0284c7]"
-              >
-                <Share2 className="w-4 h-4" aria-hidden="true" />
               </button>
-            )}
-            </div>
-          ))}
+              {onShare && (
+                <button
+                  type="button"
+                  onClick={() => onShare({ item, path: currentPath })}
+                  aria-label={`Bagikan ${item.isFolder ? "folder" : "file"} ${item.name}`}
+                  title={`Bagikan ${item.isFolder ? "folder" : "file"} ini`}
+                  className="cursor-pointer shrink-0 w-11 flex items-center justify-center border-l border-slate-200 dark:border-slate-700/60
+                    text-slate-500 dark:text-slate-400 hover:text-[#0284c7] dark:hover:text-[#38bdf8] hover:bg-sky-50 dark:hover:bg-sky-950/40 active:bg-sky-100 dark:active:bg-sky-900/40
+                    transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0284c7]"
+                >
+                  <Share2 className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
+              </div>
+            ))}
+          </div>
+          )}
         </div>
       )}
 
